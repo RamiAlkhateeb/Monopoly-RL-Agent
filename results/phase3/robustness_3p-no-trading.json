@@ -1,0 +1,180 @@
+{
+ "players": 3,
+ "rules": {
+  "trading": false
+ },
+ "games": 600,
+ "names": [
+  "Balanced",
+  "Cautious",
+  "Aggressive",
+  "Collector",
+  "Blocker",
+  "Builder",
+  "Tuned",
+  "Robust",
+  "PSRO-4"
+ ],
+ "equilibrium": {
+  "Balanced": 0.0,
+  "Cautious": 0.0,
+  "Aggressive": 1.0,
+  "Collector": 0.0,
+  "Blocker": 0.0,
+  "Builder": 0.0,
+  "Tuned": 0.0,
+  "Robust": 0.0,
+  "PSRO-4": 0.0
+ },
+ "equilibrium_regret": 0.0,
+ "analysis": {
+  "alpha": 50.0,
+  "population": 50,
+  "bootstrap": 100,
+  "strategies": [
+   {
+    "name": "Balanced",
+    "vs_uniform": 0.3472222222222221,
+    "vs_uniform_ci": [
+     0.32910905349794245,
+     0.3607808641975309
+    ],
+    "alpharank": 1.9300135254926332e-62,
+    "alpharank_ci": [
+     7.598266270189123e-71,
+     2.9130842421476238e-28
+    ],
+    "alpharank_top": 0.0,
+    "pure_regret": 0.065
+   },
+   {
+    "name": "Cautious",
+    "vs_uniform": 0.18580246913580248,
+    "vs_uniform_ci": [
+     0.1774588477366255,
+     0.19518827160493823
+    ],
+    "alpharank": 4.681367190869195e-137,
+    "alpharank_ci": [
+     2.089681125545959e-160,
+     9.231461860654252e-101
+    ],
+    "alpharank_top": 0.0,
+    "pure_regret": 0.20500000000000002
+   },
+   {
+    "name": "Aggressive",
+    "vs_uniform": 0.4068415637860083,
+    "vs_uniform_ci": [
+     0.396772633744856,
+     0.41575437242798347
+    ],
+    "alpharank": 1.0,
+    "alpharank_ci": [
+     0.500000000000155,
+     1.0
+    ],
+    "alpharank_top": 0.9800000000000006,
+    "pure_regret": 0.0
+   },
+   {
+    "name": "Collector",
+    "vs_uniform": 0.37202674897119337,
+    "vs_uniform_ci": [
+     0.36288220164609053,
+     0.38137911522633744
+    ],
+    "alpharank": 8.751783817096651e-42,
+    "alpharank_ci": [
+     1.3406724551042356e-54,
+     1.0867955911942848e-17
+    ],
+    "alpharank_top": 0.0,
+    "pure_regret": 0.06583333333333335
+   },
+   {
+    "name": "Blocker",
+    "vs_uniform": 0.3295884773662551,
+    "vs_uniform_ci": [
+     0.321426440329218,
+     0.33906121399176953
+    ],
+    "alpharank": 5.373762696885105e-64,
+    "alpharank_ci": [
+     7.716848071386169e-80,
+     6.574840237204007e-36
+    ],
+    "alpharank_top": 0.0,
+    "pure_regret": 0.09166666666666667
+   },
+   {
+    "name": "Builder",
+    "vs_uniform": 0.3774485596707819,
+    "vs_uniform_ci": [
+     0.36762242798353906,
+     0.38976234567901236
+    ],
+    "alpharank": 6.4385241374648826e-37,
+    "alpharank_ci": [
+     1.0941395438844995e-54,
+     0.49999999999968076
+    ],
+    "alpharank_top": 0.02,
+    "pure_regret": 0.03500000000000003
+   },
+   {
+    "name": "Tuned",
+    "vs_uniform": 0.3266049382716048,
+    "vs_uniform_ci": [
+     0.31562139917695464,
+     0.34284979423868306
+    ],
+    "alpharank": 1.1556588186857925e-62,
+    "alpharank_ci": [
+     4.933550936461814e-78,
+     7.872640644792428e-36
+    ],
+    "alpharank_top": 0.0,
+    "pure_regret": 0.12
+   },
+   {
+    "name": "Robust",
+    "vs_uniform": 0.32448559670781896,
+    "vs_uniform_ci": [
+     0.30312345679012337,
+     0.3435951646090536
+    ],
+    "alpharank": 9.020339052511418e-64,
+    "alpharank_ci": [
+     9.600138985409563e-98,
+     9.274802330519934e-40
+    ],
+    "alpharank_top": 0.0,
+    "pure_regret": 0.1166666666666667
+   },
+   {
+    "name": "PSRO-4",
+    "vs_uniform": 0.3299794238683127,
+    "vs_uniform_ci": [
+     0.3143199588477366,
+     0.34682458847736614
+    ],
+    "alpharank": 4.957207837547922e-62,
+    "alpharank_ci": [
+     3.722095009952091e-83,
+     4.4393504208062906e-35
+    ],
+    "alpharank_top": 0.0,
+    "pure_regret": 0.135
+   }
+  ],
+  "equilibria": [
+   {
+    "mixture": {
+     "Aggressive": 0.9999999970446115
+    },
+    "regret": 9.409500956181205e-11
+   }
+  ]
+ }
+}
