@@ -1,30 +1,21 @@
-"""The game engine: turn structure, rules and the heuristic players' decisions.
+"""The game engine: turn structure and rules. Decisions are delegated to agents
+(see ``agents.Agent``) and every decision is checked against the rules here.
 
-Decision logic follows the thesis (Chapter 5.5) and the code it was built on:
+A turn: trade proposals -> lift mortgages -> build -> (jail) -> roll and move,
+with doubles rolling again and a third double sending the player to jail.
 
-* buy at list price if owning the square is at least as good (by the player's
-  heuristic) as the worst case of an opponent owning it; otherwise auction it;
-* English auction in steps of ``auction_increment``: a player raises while owning
-  the square at the new price beats every opponent owning it at that price;
-* at the start of each turn the player offers each of its properties for sale;
-  every opponent bids the highest price that still gives it ``buy_margin`` heuristic
-  gain; the seller accepts the best offer that gives it ``sell_margin`` gain.
+Rules implemented: GO salary, buying or auctioning unowned properties, rent
+(doubled for a full unimproved colour group, stations by count, utilities by
+dice), houses and hotels with even building, mortgages, taxes, chance and
+community cards, jail (pay, use a card, or roll for a double; forced fine after
+the third failed roll), trading of unmortgaged properties without buildings,
+raising cash by selling buildings at half price and mortgaging, and bankruptcy
+(everything goes to the creditor, or back to the bank).
 
-Fixed relative to the thesis code:
-
-* buying at list price never happened (``if True or ...``);
-* accepted trades were printed but never applied to the state;
-* a sale was accepted when the seller's absolute heuristic value, rather than its
-  gain, exceeded the sell margin;
-* when nobody bid in an auction the last player got the square for free, and a
-  player could bid more money than they had;
-* the winner was the player with the most cash, not the highest net worth;
-* the game stopped at the first bankruptcy (now optional, see ``Rules``).
-
-Added: GO salary, two dice with doubles, jail, taxes, stations, utilities and
-houses/hotels (``Rules.classic()``). Before going bankrupt a player sells
-buildings back to the bank at half price. Not modelled: chance/community cards,
-mortgages, the bank's limited supply of houses, and paying to leave jail early.
+Simplifications: auctions use proxy bids (the highest bidder pays the second
+highest bid plus one increment, as in an ascending auction); the bank's supply
+of houses is unlimited; mortgaged properties cannot be traded; properties
+returned to the bank after a bankruptcy are not auctioned immediately.
 """
 from __future__ import annotations
 
@@ -33,86 +24,13 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence
 
-from .board import GO_TO_JAIL, HOTEL, TAX, get_board
+from . import cards as C
+from .agents import Agent, TradeOffer
+from .board import CHANCE, COMMUNITY, GO_TO_JAIL, HOTEL, STATION, TAX, UTILITY, get_board
 from .rules import Rules
 from .state import GameState
-from .strategy import Player, Strategy
 
 
-# ---------------------------------------------------------------- decisions
-def wants_to_buy(state: GameState, seat: int, index: int, price: int, strategy: Strategy) -> bool:
-    """Thesis rule: buy unless some opponent owning the square would be better for us."""
-    buy_value = strategy.heuristic(state.with_purchase(seat, index, price), seat)
-    opps = state.opponents(seat)
-    if not opps:
-        return buy_value >= strategy.heuristic(state, seat)
-    worst_if_opponent_buys = min(
-        strategy.heuristic(state.with_purchase(o, index, price), seat) for o in opps
-    )
-    return buy_value >= worst_if_opponent_buys
-
-
-def wants_to_bid(state: GameState, seat: int, index: int, price: int, strategy: Strategy) -> bool:
-    """Raise to ``price`` only if owning at that price beats every opponent owning it."""
-    value = strategy.heuristic(state.with_purchase(seat, index, price), seat)
-    opps = state.opponents(seat)
-    if not opps:
-        return value > strategy.heuristic(state, seat)
-    worst = min(strategy.heuristic(state.with_purchase(o, index, price), seat) for o in opps)
-    return value > worst
-
-
-def highest_offer(state: GameState, buyer: int, seller: int, index: int,
-                  strategy: Strategy) -> Optional[int]:
-    """Highest price (<= the buyer's money) at which buying ``index`` from ``seller``
-    still gives the buyer at least ``buy_margin`` heuristic gain; None if no price does.
-    The heuristic is non-increasing in the price paid, so bisection is valid."""
-    target = strategy.heuristic(state, buyer) + strategy.buy_margin
-
-    def value(price: int) -> float:
-        return strategy.heuristic(state.with_trade(seller, buyer, index, price), buyer)
-
-    if value(0) < target:
-        return None
-    all_money = state.money[buyer]
-    if all_money <= 0:
-        return None
-    if value(all_money) >= target:
-        return all_money
-    lo, hi = 0, all_money            # invariant: value(lo) >= target > value(hi)
-    while hi - lo > 1:
-        mid = (lo + hi) // 2
-        if value(mid) >= target:
-            lo = mid
-        else:
-            hi = mid
-    return lo or None
-
-
-def best_building_plan(state: GameState, seat: int, members: Sequence[int],
-                       strategy: Strategy) -> int:
-    """Number of houses to add (evenly) to a fully owned colour group: the count that
-    maximises the heuristic gain, if that gain reaches ``buy_margin``; else 0."""
-    house_cost = state.board.spaces[members[0]].house_cost
-    now = strategy.heuristic(state, seat)
-    trial = state.clone()
-    best_gain, best_n, added = None, 0, 0
-    while True:
-        j = min(members, key=lambda k: (trial.houses[k], k))
-        if trial.houses[j] >= HOTEL or trial.money[seat] < house_cost:
-            break
-        trial.houses[j] += 1
-        trial.money[seat] -= house_cost
-        added += 1
-        gain = strategy.heuristic(trial, seat) - now
-        if best_gain is None or gain > best_gain:
-            best_gain, best_n = gain, added
-    if best_gain is not None and best_gain >= strategy.buy_margin:
-        return best_n
-    return 0
-
-
-# ---------------------------------------------------------------- results
 @dataclass
 class GameResult:
     winners: List[int]            # seats
@@ -126,41 +44,56 @@ class GameResult:
     stats: Dict[str, int] = field(default_factory=dict)
 
 
-# ---------------------------------------------------------------- the game
 class Game:
-    """One game. Seats are the order of ``players``.
+    """One game; seats follow the order of ``agents``.
 
-    ``rng`` may be given instead of ``seed`` (anything with ``randint``), which
-    the tests use to script dice rolls. ``log`` receives a line per event.
+    ``seed`` makes the game reproducible. ``rng`` (anything with ``randint``) can
+    replace the dice, which the tests use to script rolls. ``log`` receives one
+    line per event.
     """
 
-    def __init__(self, players: Sequence[Player], rules: Optional[Rules] = None,
+    def __init__(self, agents: Sequence[Agent], rules: Optional[Rules] = None,
                  seed: Optional[int] = None, rng=None,
                  log: Optional[Callable[[str], None]] = None):
-        self.players = list(players)
-        self.rules = rules or Rules.small()
-        self.board = get_board(self.rules.board)
-        self.rng = rng if rng is not None else random.Random(seed)
+        self.agents = list(agents)
+        self.rules = rules or Rules()
+        self.board = get_board()
+        if rng is not None:
+            self.rng = rng
+            setup_seed = f"setup-{0 if seed is None else seed}"
+        else:
+            self.rng = random.Random(seed)
+            setup_seed = None if seed is None else f"setup-{seed}"
+        setup_rng = random.Random(setup_seed)
         self.log = log
-        self.state = GameState(self.board, self.rules, len(self.players))
+        self.state = GameState(self.board, self.rules, len(self.agents))
+        self.decks: Dict[str, List[C.Card]] = {
+            "chance": C.chance_deck(), "community": C.community_deck()}
+        for deck in self.decks.values():
+            setup_rng.shuffle(deck)
+        self.held_cards: List[List[C.Card]] = [[] for _ in self.agents]
         self.stats: Counter = Counter()
+        for seat, agent in enumerate(self.agents):
+            agent.new_game(seat, setup_rng.randrange(2 ** 32))
 
     @property
     def n(self) -> int:
-        return len(self.players)
+        return len(self.agents)
 
     def _say(self, msg: str) -> None:
         if self.log:
             self.log(msg)
 
     def _name(self, seat: Optional[int]) -> str:
-        return "the bank" if seat is None else self.players[seat].name
+        return "the bank" if seat is None else self.agents[seat].name
 
-    # -------------------------------------------------------------- main loop
+    def _sq(self, i: int) -> str:
+        return self.board.spaces[i].name
+
+    # ================================================================ main loop
     def play(self) -> GameResult:
         s, r = self.state, self.rules
-        end_reason = "round_limit"
-        finished = False
+        end_reason, finished = "round_limit", False
         while not finished and s.round <= r.max_rounds:
             for seat in range(self.n):
                 if s.bankrupt[seat]:
@@ -172,8 +105,7 @@ class Game:
                     break
             if not finished:
                 s.round += 1
-        rounds = min(s.round, r.max_rounds)
-        return self._result(end_reason, rounds)
+        return self._result(end_reason, min(s.round, r.max_rounds))
 
     def _end_reason(self) -> Optional[str]:
         s = self.state
@@ -189,60 +121,80 @@ class Game:
         active = s.active_seats()
         best = max(worth[p] for p in active)
         winners = [p for p in active if worth[p] == best]
-        self._say("Game over ({}, round {}). Winner(s): {}".format(
-            end_reason, rounds, ", ".join(self._name(p) for p in winners)))
+        self._say(f"Game over ({end_reason}, round {rounds}). "
+                  f"Winner(s): {', '.join(self._name(p) for p in winners)}")
         return GameResult(
-            winners=winners,
-            winner_names=[self.players[p].name for p in winners],
-            names=[p.name for p in self.players],
-            net_worth=worth,
-            money=s.money[:],
-            bankrupt=s.bankrupt[:],
-            rounds=rounds,
-            end_reason=end_reason,
-            stats=dict(self.stats),
-        )
+            winners=winners, winner_names=[self.agents[p].name for p in winners],
+            names=[a.name for a in self.agents], net_worth=worth, money=s.money[:],
+            bankrupt=s.bankrupt[:], rounds=rounds, end_reason=end_reason,
+            stats=dict(self.stats))
 
-    # ---------------------------------------------------------------- a turn
+    # ================================================================ a turn
     def play_turn(self, seat: int) -> None:
-        s, r = self.state, self.rules
+        s = self.state
         self.stats["turns"] += 1
-        if r.trading:
-            self._offer_sales(seat)
-        if r.building and self.board.buildable_groups:
-            self._consider_building(seat)
-        if s.in_jail[seat]:
-            self._jail_turn(seat)
+        self._pre_roll(seat)
+        if s.in_jail[seat] and not self._leave_jail_early(seat):
+            self._jail_roll(seat)
             return
         doubles = 0
         while True:
-            dice = self._roll()
-            self._say(f"{self._name(seat)} rolls {'+'.join(map(str, dice))}.")
-            is_double = len(dice) >= 2 and len(set(dice)) == 1
-            if r.doubles_rule and is_double:
+            d1, d2 = self._roll()
+            self._say(f"{self._name(seat)} rolls {d1}+{d2}.")
+            if d1 == d2:
                 doubles += 1
                 if doubles == 3:
-                    self._say(f"{self._name(seat)} rolls a third double and goes to jail.")
+                    self._say(f"{self._name(seat)} rolls a third double: go to jail.")
                     self._send_to_jail(seat)
                     return
-            self._move(seat, sum(dice))
-            self._resolve_landing(seat, sum(dice))
-            if s.bankrupt[seat] or s.in_jail[seat]:
-                return
-            if not (r.doubles_rule and is_double):
+            self._advance(seat, d1 + d2)
+            self._land(seat, d1 + d2)
+            if s.bankrupt[seat] or s.in_jail[seat] or d1 != d2:
                 return
 
-    def _roll(self) -> List[int]:
-        return [self.rng.randint(1, self.rules.dice_sides) for _ in range(self.rules.num_dice)]
+    def _roll(self):
+        return self.rng.randint(1, 6), self.rng.randint(1, 6)
 
-    def _move(self, seat: int, steps: int) -> None:
+    def _pre_roll(self, seat: int) -> None:
+        s, agent = self.state, self.agents[seat]
+        if self.rules.trading:
+            for _ in range(self.rules.trade_proposals_per_turn):
+                offer = agent.propose_trade(s, seat)
+                if offer is None:
+                    break
+                self._handle_offer(seat, offer)
+        for i in agent.unmortgage(s, seat):
+            if s.can_unmortgage(seat, i):
+                s.money[seat] -= s.unmortgage_cost(i)
+                s.mortgaged[i] = False
+                self.stats["unmortgages"] += 1
+        built = 0
+        for i in agent.build(s, seat):
+            cost = self.board.spaces[i].house_cost
+            if s.can_build(seat, i) and s.money[seat] >= cost:
+                s.houses[i] += 1
+                s.money[seat] -= cost
+                built += 1
+        if built:
+            self.stats["houses_built"] += built
+            self._say(f"{self._name(seat)} builds {built} house(s).")
+
+    # ================================================================ movement
+    def _advance(self, seat: int, steps: int) -> None:
         s = self.state
         new = s.positions[seat] + steps
-        if new >= self.board.size and self.rules.go_salary:
+        if new >= self.board.size:
             s.money[seat] += self.rules.go_salary
-            self._say(f"{self._name(seat)} passes GO and collects {self.rules.go_salary}.")
         s.positions[seat] = new % self.board.size
-        self._say(f"{self._name(seat)} moves to {self.board.spaces[s.positions[seat]].name}.")
+        self._say(f"{self._name(seat)} moves to {self._sq(s.positions[seat])}.")
+
+    def _move_forward_to(self, seat: int, target: int) -> None:
+        """Move forward to ``target``, collecting the salary when passing or reaching GO."""
+        s = self.state
+        if target <= s.positions[seat]:
+            s.money[seat] += self.rules.go_salary
+        s.positions[seat] = target
+        self._say(f"{self._name(seat)} moves to {self._sq(target)}.")
 
     def _send_to_jail(self, seat: int) -> None:
         s = self.state
@@ -251,162 +203,251 @@ class Game:
         s.jail_attempts[seat] = 0
         self.stats["jailed"] += 1
 
-    def _jail_turn(self, seat: int) -> None:
-        """Roll for a double; after ``max_jail_turns`` failures pay the fine and move."""
-        s, r = self.state, self.rules
-        dice = self._roll()
-        if len(set(dice)) == 1 and len(dice) >= 2:
-            self._say(f"{self._name(seat)} rolls a double and leaves jail.")
-        else:
-            s.jail_attempts[seat] += 1
-            if s.jail_attempts[seat] < r.max_jail_turns:
-                return
-            self._say(f"{self._name(seat)} pays the jail fine.")
-            self._pay(seat, None, r.jail_fine)
-            if s.bankrupt[seat]:
-                return
-        s.in_jail[seat] = False
-        s.jail_attempts[seat] = 0
-        self._move(seat, sum(dice))
-        self._resolve_landing(seat, sum(dice))
+    def _release(self, seat: int) -> None:
+        self.state.in_jail[seat] = False
+        self.state.jail_attempts[seat] = 0
 
-    # -------------------------------------------------------------- landing
-    def _resolve_landing(self, seat: int, dice_total: int) -> None:
+    def _leave_jail_early(self, seat: int) -> bool:
+        """Use a card or pay the fine before rolling, if the agent wants to."""
+        s = self.state
+        if not self.agents[seat].leave_jail_early(s, seat):
+            return False
+        if self.held_cards[seat]:
+            card = self.held_cards[seat].pop()
+            s.jail_cards[seat] -= 1
+            self.decks[card.deck].append(card)
+            self._say(f"{self._name(seat)} uses a get-out-of-jail card.")
+        elif s.money[seat] >= self.rules.jail_fine:
+            s.money[seat] -= self.rules.jail_fine
+            self._say(f"{self._name(seat)} pays the jail fine.")
+        else:
+            return False
+        self._release(seat)
+        return True
+
+    def _jail_roll(self, seat: int) -> None:
+        """Try for a double; after the last failed attempt the fine is forced."""
+        s = self.state
+        d1, d2 = self._roll()
+        if d1 != d2:
+            s.jail_attempts[seat] += 1
+            if s.jail_attempts[seat] < self.rules.max_jail_turns:
+                return
+            if not self._charge(seat, None, self.rules.jail_fine):
+                return
+        self._release(seat)
+        self._advance(seat, d1 + d2)
+        self._land(seat, d1 + d2)
+
+    # ================================================================ landing
+    def _land(self, seat: int, dice_total: int) -> None:
         s = self.state
         i = s.positions[seat]
         space = self.board.spaces[i]
         if space.kind == GO_TO_JAIL:
             self._say(f"{self._name(seat)} goes to jail.")
             self._send_to_jail(seat)
-            return
-        if space.kind == TAX:
-            self._pay(seat, None, space.tax)
-            return
-        if not space.is_property:
-            return
-        owner = s.owner[i]
+        elif space.kind == TAX:
+            self._charge(seat, None, space.tax)
+        elif space.kind in (CHANCE, COMMUNITY):
+            if self.rules.cards:
+                self._draw(seat, space.kind, dice_total)
+        elif space.is_property:
+            self._land_on_property(seat, i, s.rent(i, dice_total))
+
+    def _land_on_property(self, seat: int, i: int, rent: int) -> None:
+        owner = self.state.owner[i]
         if owner is None:
             self._offer_purchase(seat, i)
-        elif owner != seat:
-            rent = s.rent(i, dice_total)
+        elif owner != seat and rent > 0:
             self._say(f"{self._name(seat)} owes {rent} rent to {self._name(owner)}.")
-            self._pay(seat, owner, rent)
+            self._charge(seat, owner, rent)
             self.stats["rent_payments"] += 1
 
+    def _draw(self, seat: int, deck_name: str, dice_total: int) -> None:
+        s = self.state
+        card = self.decks[deck_name].pop(0)
+        self.stats["cards"] += 1
+        self._say(f"{self._name(seat)} draws {card.describe()}.")
+        if card.kind == C.JAIL_FREE:
+            self.held_cards[seat].append(card)
+            s.jail_cards[seat] += 1
+            return
+        self.decks[deck_name].append(card)
+        k = card.kind
+        if k == C.ADVANCE:
+            self._move_forward_to(seat, card.target)
+            self._land(seat, dice_total)
+        elif k == C.NEAREST_STATION:
+            target = self.board.next_of_kind(s.positions[seat], STATION)
+            self._move_forward_to(seat, target)
+            self._land_on_property(seat, target, 2 * s.rent(target))
+        elif k == C.NEAREST_UTILITY:
+            target = self.board.next_of_kind(s.positions[seat], UTILITY)
+            self._move_forward_to(seat, target)
+            owner = s.owner[target]
+            if owner is not None and owner != seat and not s.mortgaged[target]:
+                d1, d2 = self._roll()
+                self._land_on_property(seat, target, 10 * (d1 + d2))
+            else:
+                self._land_on_property(seat, target, 0)
+        elif k == C.BACK:
+            s.positions[seat] = (s.positions[seat] - card.amount) % self.board.size
+            self._land(seat, dice_total)
+        elif k == C.COLLECT:
+            s.money[seat] += card.amount
+        elif k == C.PAY:
+            self._charge(seat, None, card.amount)
+        elif k == C.GO_TO_JAIL:
+            self._send_to_jail(seat)
+        elif k == C.REPAIRS:
+            total = 0
+            for i in s.owned_by(seat):
+                h = s.houses[i]
+                total += card.target if h == HOTEL else card.amount * h
+            self._charge(seat, None, total)
+        elif k == C.PAY_EACH:
+            for o in s.opponents(seat):
+                if not self._charge(seat, o, card.amount):
+                    break
+        elif k == C.COLLECT_EACH:
+            for o in s.opponents(seat):
+                self._charge(o, seat, card.amount)
+
+    # ================================================================ buying
     def _offer_purchase(self, seat: int, i: int) -> None:
         s = self.state
         cost = self.board.spaces[i].cost
-        strategy = self.players[seat].strategy
-        if s.money[seat] >= cost and wants_to_buy(s, seat, i, cost, strategy):
-            s.apply_purchase(seat, i, cost)
+        if s.money[seat] >= cost and self.agents[seat].buy(s, seat, i):
+            s.owner[i] = seat
+            s.money[seat] -= cost
             self.stats["buys"] += 1
-            self._say(f"{self._name(seat)} buys {self.board.spaces[i].name} for {cost}.")
-            return
-        self._auction(i, after_seat=seat)
+            self._say(f"{self._name(seat)} buys {self._sq(i)} for {cost}.")
+        else:
+            self._auction(i, after_seat=seat)
 
     def _auction(self, i: int, after_seat: int) -> None:
-        s = self.state
-        inc = self.rules.auction_increment
+        """Proxy-bid ascending auction: the highest bidder (ties: earliest in turn
+        order after ``after_seat``) pays the second highest bid plus one increment."""
+        s, inc = self.state, self.rules.auction_increment
         order = [(after_seat + k) % self.n for k in range(1, self.n + 1)]
-        contenders = [p for p in order if not s.bankrupt[p]]
-        bid, leader = 0, None
-        while True:
-            raised = False
-            for p in list(contenders):
-                if p == leader:
-                    continue
-                price = bid + inc
-                if s.money[p] < price or not wants_to_bid(
-                        s, p, i, price, self.players[p].strategy):
-                    contenders.remove(p)
-                    continue
-                bid, leader, raised = price, p, True
-            if not raised:
-                break
-        if leader is None:
+        bids = []
+        for rank, p in enumerate(order):
+            if s.bankrupt[p]:
+                continue
+            bid = min(int(self.agents[p].max_bid(s, p, i)), s.money[p])
+            if bid >= inc:
+                bids.append((-bid, rank, p))
+        if not bids:
             self.stats["unsold_auctions"] += 1
-            self._say(f"Nobody bids for {self.board.spaces[i].name}.")
+            self._say(f"Nobody bids for {self._sq(i)}.")
             return
-        s.apply_purchase(leader, i, bid)
+        bids.sort()
+        top, winner = -bids[0][0], bids[0][2]
+        second = -bids[1][0] if len(bids) > 1 else 0
+        price = max(inc, min(top, second + inc))
+        s.owner[i] = winner
+        s.money[winner] -= price
         self.stats["auctions"] += 1
-        self._say(f"{self._name(leader)} wins {self.board.spaces[i].name} at auction for {bid}.")
+        self._say(f"{self._name(winner)} wins {self._sq(i)} at auction for {price}.")
 
-    # -------------------------------------------------------------- trading
-    def _offer_sales(self, seller: int) -> None:
+    # ================================================================ trading
+    def _valid_offer(self, seat: int, offer: TradeOffer) -> bool:
         s = self.state
-        strategy = self.players[seller].strategy
-        for i in s.owned_by(seller):
-            if s.owner[i] != seller or not s.tradable(i):
-                continue
-            now = strategy.heuristic(s, seller)
-            best = None   # (gain, buyer, price)
-            for buyer in s.opponents(seller):
-                price = highest_offer(s, buyer, seller, i, self.players[buyer].strategy)
-                if not price:
-                    continue
-                gain = strategy.heuristic(s.with_trade(seller, buyer, i, price), seller) - now
-                if gain >= strategy.sell_margin and (best is None or gain > best[0]):
-                    best = (gain, buyer, price)
-            if best:
-                _, buyer, price = best
-                s.apply_trade(seller, buyer, i, price)
-                self.stats["trades"] += 1
-                self._say(f"DEAL: {self._name(seller)} sells {self.board.spaces[i].name} "
-                          f"to {self._name(buyer)} for {price}.")
+        p, r = offer.proposer, offer.responder
+        if p != seat or not (0 <= r < self.n) or r == p or s.bankrupt[r]:
+            return False
+        squares = list(offer.give) + list(offer.take)
+        if not squares or len(set(squares)) != len(squares):
+            return False
+        if not all(s.owner[i] == p and s.tradable(i) for i in offer.give):
+            return False
+        if not all(s.owner[i] == r and s.tradable(i) for i in offer.take):
+            return False
+        if offer.cash > 0 and s.money[p] < offer.cash:
+            return False
+        if offer.cash < 0 and s.money[r] < -offer.cash:
+            return False
+        return True
 
-    # -------------------------------------------------------------- building
-    def _consider_building(self, seat: int) -> None:
+    def _handle_offer(self, seat: int, offer: TradeOffer) -> None:
         s = self.state
-        strategy = self.players[seat].strategy
-        for members in self.board.buildable_groups:
-            if not all(s.owner[j] == seat for j in members):
-                continue
-            n = best_building_plan(s, seat, members, strategy)
-            for _ in range(n):
-                j = min(members, key=lambda k: (s.houses[k], k))
-                s.houses[j] += 1
-                s.money[seat] -= self.board.spaces[j].house_cost
-            if n:
-                self.stats["houses_built"] += n
-                self._say(f"{self._name(seat)} builds {n} house(s) on the "
-                          f"{self.board.spaces[members[0]].group} group.")
+        if not self._valid_offer(seat, offer):
+            self.stats["invalid_offers"] += 1
+            return
+        self.stats["trade_offers"] += 1
+        if not self.agents[offer.responder].accept_trade(s, offer.responder, offer):
+            return
+        for i in offer.give:
+            s.owner[i] = offer.responder
+        for i in offer.take:
+            s.owner[i] = offer.proposer
+        s.money[offer.proposer] -= offer.cash
+        s.money[offer.responder] += offer.cash
+        self.stats["trades"] += 1
+        self._say(f"DEAL: {self._name(offer.proposer)} gives "
+                  f"{[self._sq(i) for i in offer.give]} + {offer.cash} cash to "
+                  f"{self._name(offer.responder)} for {[self._sq(i) for i in offer.take]}.")
 
-    # -------------------------------------------------------------- payments
-    def _pay(self, debtor: int, creditor: Optional[int], amount: int) -> None:
+    # ================================================================ payments
+    def _charge(self, debtor: int, creditor: Optional[int], amount: int) -> bool:
+        """Pay ``amount``; raise cash first if needed. Returns False on bankruptcy."""
         s = self.state
+        if amount <= 0:
+            return True
         if s.money[debtor] < amount:
-            self._sell_buildings(debtor, amount)
+            self._raise_cash(debtor, amount)
         if s.money[debtor] >= amount:
             s.money[debtor] -= amount
             if creditor is not None:
                 s.money[creditor] += amount
-            return
+            return True
         self._go_bankrupt(debtor, creditor)
+        return False
 
-    def _sell_buildings(self, seat: int, needed: int) -> None:
-        """Sell houses back to the bank at half price, evenly, until ``needed`` is covered."""
-        s = self.state
-        while s.money[seat] < needed:
-            built = [i for i in s.owned_by(seat) if s.houses[i]]
-            if not built:
+    def _raise_cash(self, seat: int, needed: int) -> None:
+        """Following the agent's order: sell the buildings of a property's group
+        (evenly, at half price), then mortgage the property; until ``needed`` is met."""
+        s, board = self.state, self.board
+        preferred = [i for i in self.agents[seat].liquidation_order(s, seat) if s.owner[i] == seat]
+        rest = [i for i in s.owned_by(seat) if i not in preferred]
+        for i in preferred + rest:
+            group = board.street_group(i)
+            while s.money[seat] < needed and any(s.houses[j] for j in group):
+                j = max(group, key=lambda k: (s.houses[k], k))
+                s.houses[j] -= 1
+                s.money[seat] += board.spaces[j].house_cost // 2
+                self.stats["houses_sold"] += 1
+            if s.money[seat] >= needed:
                 return
-            j = max(built, key=lambda k: (s.houses[k], k))
-            s.houses[j] -= 1
-            s.money[seat] += self.board.spaces[j].house_cost // 2
-            self.stats["houses_sold"] += 1
+            if s.can_mortgage(seat, i):
+                s.mortgaged[i] = True
+                s.money[seat] += board.spaces[i].mortgage_value
+                self.stats["mortgages"] += 1
+                if s.money[seat] >= needed:
+                    return
 
     def _go_bankrupt(self, debtor: int, creditor: Optional[int]) -> None:
-        """All cash and properties go to the creditor (or back to the bank)."""
+        """Cash, properties (mortgages kept) and jail cards go to the creditor;
+        to the bank, properties return unowned and unmortgaged."""
         s = self.state
-        cash = s.money[debtor]
-        s.money[debtor] = 0
-        if creditor is not None:
-            s.money[creditor] += cash
+        cash, s.money[debtor] = s.money[debtor], 0
         for i in s.owned_by(debtor):
             s.owner[i] = creditor
             if creditor is None:
                 s.houses[i] = 0
+                s.mortgaged[i] = False
+        cards = self.held_cards[debtor]
+        self.held_cards[debtor] = []
+        s.jail_cards[debtor] = 0
+        if creditor is not None:
+            s.money[creditor] += cash
+            self.held_cards[creditor].extend(cards)
+            s.jail_cards[creditor] += len(cards)
+        else:
+            for card in cards:
+                self.decks[card.deck].append(card)
         s.bankrupt[debtor] = True
-        s.in_jail[debtor] = False
+        self._release(debtor)
         self.stats["bankruptcies"] += 1
         self._say(f"{self._name(debtor)} is BANKRUPT; assets go to {self._name(creditor)}.")

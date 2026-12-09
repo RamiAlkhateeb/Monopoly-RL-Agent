@@ -1,7 +1,6 @@
-"""Game state: plain lists indexed by seat or by board square, cheap to clone.
+"""Game state (plain lists indexed by seat or by square) and rule queries.
 
-Hypothetical states (``with_purchase``, ``with_trade``) are what the heuristic
-strategies evaluate before deciding, as in the thesis.
+Agents receive the state read-only and use these queries to decide.
 """
 from __future__ import annotations
 
@@ -10,15 +9,10 @@ from typing import List, Optional
 from .board import HOTEL, STATION, STREET, UTILITY, Board
 from .rules import Rules
 
-EXPECTED_DICE_TOTAL = 7  # used for utility rent when no roll is known (heuristic evaluation)
+EXPECTED_DICE_TOTAL = 7   # utility rent when no roll is known (e.g. for valuation)
 
 
 class GameState:
-    __slots__ = (
-        "board", "rules", "num_players", "money", "positions", "owner", "houses",
-        "bankrupt", "in_jail", "jail_attempts", "round",
-    )
-
     def __init__(self, board: Board, rules: Rules, num_players: int):
         if num_players < 2:
             raise ValueError("need at least two players")
@@ -28,28 +22,15 @@ class GameState:
         self.money: List[int] = [rules.start_money] * num_players
         self.positions: List[int] = [0] * num_players
         self.owner: List[Optional[int]] = [None] * board.size   # seat, or None for the bank
-        self.houses: List[int] = [0] * board.size                # 0..4 houses, 5 = hotel
+        self.houses: List[int] = [0] * board.size                # 0-4 houses, 5 = hotel
+        self.mortgaged: List[bool] = [False] * board.size
         self.bankrupt: List[bool] = [False] * num_players
         self.in_jail: List[bool] = [False] * num_players
         self.jail_attempts: List[int] = [0] * num_players
+        self.jail_cards: List[int] = [0] * num_players
         self.round = 1
 
-    def clone(self) -> "GameState":
-        new = GameState.__new__(GameState)
-        new.board = self.board
-        new.rules = self.rules
-        new.num_players = self.num_players
-        new.money = self.money[:]
-        new.positions = self.positions[:]
-        new.owner = self.owner[:]
-        new.houses = self.houses[:]
-        new.bankrupt = self.bankrupt[:]
-        new.in_jail = self.in_jail[:]
-        new.jail_attempts = self.jail_attempts[:]
-        new.round = self.round
-        return new
-
-    # ------------------------------------------------------------------ queries
+    # ------------------------------------------------------------------ players
     def active_seats(self) -> List[int]:
         return [p for p in range(self.num_players) if not self.bankrupt[p]]
 
@@ -59,121 +40,87 @@ class GameState:
     def owned_by(self, seat: int) -> List[int]:
         return [i for i in self.board.properties if self.owner[i] == seat]
 
+    # ------------------------------------------------------------------ sets
+    def count_in_set(self, seat: int, index: int) -> int:
+        """How many properties of ``index``'s set (colour group / stations / utilities)
+        ``seat`` owns, including ``index`` itself if owned."""
+        return sum(1 for j in self.board.set_of[index] if self.owner[j] == seat)
+
     def owns_group(self, seat: int, index: int) -> bool:
-        members = self.board.group_members[index]
-        return bool(members) and all(self.owner[j] == seat for j in members)
+        group = self.board.street_group(index)
+        return bool(group) and all(self.owner[j] == seat for j in group)
 
     def group_has_buildings(self, index: int) -> bool:
-        return any(self.houses[j] for j in self.board.group_members[index])
+        return any(self.houses[j] for j in self.board.street_group(index))
 
-    def tradable(self, index: int) -> bool:
-        """A street cannot change hands while its colour group has buildings."""
-        return not self.group_has_buildings(index)
+    def group_has_mortgage(self, index: int) -> bool:
+        return any(self.mortgaged[j] for j in self.board.street_group(index))
 
+    def unowned_fraction(self) -> float:
+        props = self.board.properties
+        return sum(1 for i in props if self.owner[i] is None) / len(props)
+
+    # ------------------------------------------------------------------ money
     def rent(self, index: int, dice_total: Optional[int] = None) -> int:
-        """Rent due on landing at ``index`` (0 if unowned or not a property)."""
+        """Rent due on landing at ``index``: 0 if unowned, mortgaged or not a property."""
         owner = self.owner[index]
-        if owner is None:
+        if owner is None or self.mortgaged[index]:
             return 0
         space = self.board.spaces[index]
         if space.kind == STREET:
             h = self.houses[index]
             if h:
                 return space.rents[h]
-            base = space.rents[0]
-            return base * 2 if self.owns_group(owner, index) else base
+            return space.rents[0] * (2 if self.owns_group(owner, index) else 1)
         if space.kind == STATION:
-            n = sum(1 for j in self.board.stations if self.owner[j] == owner)
-            return 25 * 2 ** (n - 1)
+            return 25 * 2 ** (self.count_in_set(owner, index) - 1)
         if space.kind == UTILITY:
-            n = sum(1 for j in self.board.utilities if self.owner[j] == owner)
             roll = EXPECTED_DICE_TOTAL if dice_total is None else dice_total
-            return (10 if n >= 2 else 4) * roll
+            return (10 if self.count_in_set(owner, index) >= 2 else 4) * roll
         return 0
 
-    def property_rents(self) -> List[int]:
-        """Rent of every square in one pass (expected roll for utilities); equals
-        ``[self.rent(i) for i in range(board.size)]`` but much faster."""
-        b, owner, houses = self.board, self.owner, self.houses
-        rents = [0] * b.size
-        for members in b.groups.values():
-            o0 = owner[members[0]]
-            full = o0 is not None and all(owner[j] == o0 for j in members)
-            for j in members:
-                if owner[j] is None:
-                    continue
-                table = b.spaces[j].rents
-                h = houses[j]
-                rents[j] = table[h] if h else (table[0] * 2 if full else table[0])
-        for kind_indices, rent_of_count in (
-                (b.stations, lambda n: 25 * 2 ** (n - 1)),
-                (b.utilities, lambda n: (10 if n >= 2 else 4) * EXPECTED_DICE_TOTAL)):
-            if not kind_indices:
-                continue
-            counts: dict = {}
-            for j in kind_indices:
-                if owner[j] is not None:
-                    counts[owner[j]] = counts.get(owner[j], 0) + 1
-            for j in kind_indices:
-                if owner[j] is not None:
-                    rents[j] = rent_of_count(counts[owner[j]])
-        return rents
-
-    def total_rents(self, rents: Optional[List[int]] = None) -> List[int]:
-        """Total rent per seat (the thesis' 'total rent')."""
-        rents = self.property_rents() if rents is None else rents
-        totals = [0] * self.num_players
-        owner = self.owner
-        for i in self.board.properties:
-            if owner[i] is not None:
-                totals[owner[i]] += rents[i]
-        return totals
-
     def total_rent(self, seat: int) -> int:
-        return self.total_rents()[seat]
+        return sum(self.rent(i) for i in self.owned_by(seat))
 
-    def jeopardy(self, seat: int, rents: Optional[List[int]] = None) -> float:
-        """Fraction of board squares, owned by another player, whose rent exceeds
-        ``seat``'s money. (The thesis code also counted unowned squares.)"""
-        rents = self.property_rents() if rents is None else rents
-        money, owner = self.money[seat], self.owner
-        deadly = 0
-        for i in self.board.properties:
-            o = owner[i]
-            if o is not None and o != seat and rents[i] > money:
-                deadly += 1
-        return deadly / self.board.size
+    def unmortgage_cost(self, index: int) -> int:
+        """Mortgage value plus interest, rounded up (integer arithmetic: 30 -> 33)."""
+        value = self.board.spaces[index].mortgage_value
+        pct = round(self.rules.unmortgage_interest * 100)
+        return value + (value * pct + 99) // 100
 
     def net_worth(self, seat: int) -> int:
+        """Cash + properties at cost (half if mortgaged) + buildings at cost."""
         total = self.money[seat]
-        for i in self.board.properties:
-            if self.owner[i] == seat:
-                sp = self.board.spaces[i]
-                total += sp.cost + self.houses[i] * sp.house_cost
+        for i in self.owned_by(seat):
+            sp = self.board.spaces[i]
+            total += sp.mortgage_value if self.mortgaged[i] else sp.cost
+            total += self.houses[i] * sp.house_cost
         return total
 
-    def can_build_on(self, seat: int, index: int) -> bool:
-        sp = self.board.spaces[index]
-        return (sp.buildable and self.owner[index] == seat and self.owns_group(seat, index)
-                and self.houses[index] < HOTEL)
+    # ------------------------------------------------------------------ legality
+    def can_build(self, seat: int, index: int) -> bool:
+        """Full colour group, nothing in it mortgaged, below a hotel, and building evenly."""
+        group = self.board.street_group(index)
+        if not group or self.owner[index] != seat or self.houses[index] >= HOTEL:
+            return False
+        if not all(self.owner[j] == seat and not self.mortgaged[j] for j in group):
+            return False
+        return self.houses[index] == min(self.houses[j] for j in group)
 
-    # ---------------------------------------------------------------- mutations
-    def apply_purchase(self, seat: int, index: int, price: int) -> None:
-        self.owner[index] = seat
-        self.money[seat] -= price
+    def can_sell_house(self, seat: int, index: int) -> bool:
+        group = self.board.street_group(index)
+        return (self.owner[index] == seat and self.houses[index] > 0
+                and self.houses[index] == max(self.houses[j] for j in group))
 
-    def apply_trade(self, seller: int, buyer: int, index: int, price: int) -> None:
-        self.owner[index] = buyer
-        self.money[buyer] -= price
-        self.money[seller] += price
+    def can_mortgage(self, seat: int, index: int) -> bool:
+        return (self.owner[index] == seat and not self.mortgaged[index]
+                and not self.group_has_buildings(index))
 
-    # ------------------------------------------------------ hypothetical states
-    def with_purchase(self, seat: int, index: int, price: int) -> "GameState":
-        s = self.clone()
-        s.apply_purchase(seat, index, price)
-        return s
+    def can_unmortgage(self, seat: int, index: int) -> bool:
+        return (self.owner[index] == seat and self.mortgaged[index]
+                and self.money[seat] >= self.unmortgage_cost(index))
 
-    def with_trade(self, seller: int, buyer: int, index: int, price: int) -> "GameState":
-        s = self.clone()
-        s.apply_trade(seller, buyer, index, price)
-        return s
+    def tradable(self, index: int) -> bool:
+        """Only unmortgaged properties whose colour group has no buildings change hands."""
+        return (self.owner[index] is not None and not self.mortgaged[index]
+                and not self.group_has_buildings(index))

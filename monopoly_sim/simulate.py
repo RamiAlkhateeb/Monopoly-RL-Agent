@@ -1,8 +1,7 @@
 """Run many seeded games and report win rates with 95% confidence intervals.
 
 Example:
-    python -m monopoly_sim --board classic --games 2000 \
-        --players Optimal,Good,Greedy --seed 1
+    python -m monopoly_sim --games 2000 --players Balanced,Collector,Blocker --seed 1
 """
 from __future__ import annotations
 
@@ -14,9 +13,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from .agents import PRESETS, Agent, preset_agents
 from .engine import Game, GameResult
 from .rules import Rules
-from .strategy import THESIS_STRATEGIES, Player, thesis_players
 
 
 def wilson_interval(successes: float, n: int, z: float = 1.96) -> Tuple[float, float]:
@@ -66,9 +65,9 @@ class TournamentResult:
         return "\n".join(lines)
 
 
-def run_tournament(players: Sequence[Player], n_games: int, rules: Optional[Rules] = None,
+def run_tournament(players: Sequence[Agent], n_games: int, rules: Optional[Rules] = None,
                    seed: int = 0) -> TournamentResult:
-    """All ``players`` sit at every game. Seats rotate cyclically, so with ``n_games``
+    """All ``players`` (agents) sit at every game. Seats rotate cyclically, so with ``n_games``
     a multiple of the number of players everyone sits in every seat equally often.
     Each game gets its own seed drawn from ``seed``, so runs are reproducible."""
     names = [p.name for p in players]
@@ -101,28 +100,29 @@ def run_tournament(players: Sequence[Player], n_games: int, rules: Optional[Rule
 
 def main(argv: Optional[Sequence[str]] = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--board", choices=["small", "classic"], default="small")
-    ap.add_argument("--players", default="Optimal,Good,Greedy",
-                    help="comma-separated names from: " + ", ".join(THESIS_STRATEGIES))
-    ap.add_argument("--games", type=int, default=1200)
+    ap.add_argument("--players", default="Balanced,Collector,Blocker",
+                    help="comma-separated names from: " + ", ".join(list(PRESETS) + ["Random"]))
+    ap.add_argument("--games", type=int, default=600)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-rounds", type=int, default=None)
-    ap.add_argument("--end-on-first-bankruptcy", action="store_true")
     ap.add_argument("--no-trading", action="store_true")
+    ap.add_argument("--no-cards", action="store_true")
+    ap.add_argument("--end-on-first-bankruptcy", action="store_true")
     ap.add_argument("--show-game", action="store_true",
                     help="print the log of a single game (with --seed) instead of a tournament")
     args = ap.parse_args(argv)
 
-    rules = Rules.classic() if args.board == "classic" else Rules.small()
     overrides = {}
     if args.max_rounds is not None:
         overrides["max_rounds"] = args.max_rounds
-    if args.end_on_first_bankruptcy:
-        overrides["end_on_first_bankruptcy"] = True
     if args.no_trading:
         overrides["trading"] = False
-    rules = rules.replace(**overrides)
-    players = thesis_players([n.strip() for n in args.players.split(",") if n.strip()])
+    if args.no_cards:
+        overrides["cards"] = False
+    if args.end_on_first_bankruptcy:
+        overrides["end_on_first_bankruptcy"] = True
+    rules = Rules(**overrides)
+    players = preset_agents([n.strip() for n in args.players.split(",") if n.strip()])
 
     if args.show_game:
         Game(players, rules, seed=args.seed, log=print).play()
