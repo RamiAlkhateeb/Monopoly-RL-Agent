@@ -1,0 +1,89 @@
+{
+ "settings": {
+  "base_games": 900,
+  "psro_iterations": 4,
+  "psro_tune": {
+   "generations": 15,
+   "population": 24,
+   "elite": 6,
+   "games": 400,
+   "init_std": 0.15
+  },
+  "bootstrap": 100,
+  "robust_tune": {
+   "generations": 30,
+   "population": 24,
+   "elite": 6,
+   "games": 300
+  },
+  "robust_pool": 30,
+  "eval_games": 4500,
+  "holdout_size": 30,
+  "robustness_games": {
+   "3p": 600,
+   "3p-no-trading": 600,
+   "3p-first-bankruptcy": 600,
+   "4p": 400
+  },
+  "alpha": 50.0,
+  "population": 50,
+  "replicator_starts": 5
+ },
+ "seed": 3030,
+ "phase2_seed": 2026,
+ "workers": 4,
+ "rules": {
+  "start_money": 1500,
+  "go_salary": 200,
+  "max_rounds": 200,
+  "jail_fine": 50,
+  "max_jail_turns": 3,
+  "cards": true,
+  "trading": true,
+  "trade_proposals_per_turn": 1,
+  "auction_increment": 10,
+  "unmortgage_interest": 0.1,
+  "end_on_first_bankruptcy": false
+ },
+ "robustness": [
+  [
+   "3p",
+   3,
+   {},
+   600
+  ],
+  [
+   "3p-no-trading",
+   3,
+   {
+    "trading": false
+   },
+   600
+  ],
+  [
+   "3p-first-bankruptcy",
+   3,
+   {
+    "end_on_first_bankruptcy": true
+   },
+   600
+  ],
+  [
+   "4p",
+   4,
+   {},
+   400
+  ]
+ ],
+ "git_commit": "5303fa97e49aa36ffda38ffeca8d95b1f957d123",
+ "python": "3.13.18",
+ "timings_seconds": {
+  "psro": 1432.948722600937,
+  "robust": 736.1408565044403,
+  "evaluation": 517.3501071929932,
+  "robustness_3p": 270.0543839931488,
+  "robustness_3p-no-trading": 123.5955901145935,
+  "robustness_3p-first-bankruptcy": 220.3532793521881,
+  "robustness_4p": 654.5395457744598
+ }
+}

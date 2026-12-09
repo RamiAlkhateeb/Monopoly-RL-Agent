@@ -17,7 +17,10 @@ Written from scratch in plain Python (standard library only).
     strategies, one tuned best response, held-out evaluation;
   - [`results/phase3/report.md`](results/phase3/report.md): PSRO, a robust best response,
     and robustness checks (4 players, no trading, first-bankruptcy endings).
-- Next: learning agents.
+- Next:
+  - PSRO run separately for 4-player tables and without trading, since the 3-player
+    strategies do not carry over;
+  - learning agents.
 
 ## Layout
 
