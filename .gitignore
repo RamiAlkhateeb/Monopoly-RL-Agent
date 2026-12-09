@@ -1,2 +1,13 @@
 .idea/
+.vscode/
 .ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+*.log
+results/
