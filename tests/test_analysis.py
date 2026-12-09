@@ -178,3 +178,47 @@ def test_tune_is_reproducible():
     b = tune({"Balanced": "Balanced"}, **kwargs)
     assert a.params == b.params and len(a.history) == 2
     assert a.history[0].mean_score == b.history[0].mean_score
+
+
+# ======================================================================= extension and PSRO
+def test_extending_a_metagame_equals_building_it_whole(tmp_path):
+    from monopoly_sim import load_strategies
+    small = {"Balanced": "Balanced", "Builder": "Builder"}
+    full = dict(small, Tuned=PRESETS["Collector"])
+    base = build_metagame(small, 3, 3, FAST, seed=5)
+    extended = build_metagame(full, 3, 3, FAST, seed=5, base=base)
+    whole = build_metagame(full, 3, 3, FAST, seed=5)
+    assert extended.samples == whole.samples and extended.seed == 5
+    with pytest.raises(ValueError):
+        build_metagame(full, 3, 3, FAST, seed=6, base=base)
+    path = str(tmp_path / "m.json.gz")
+    extended.save(path, full, FAST)
+    assert MetaGame.load(path).seed == 5
+    assert load_strategies(path) == full
+
+
+def test_psro_adds_responses():
+    from monopoly_sim import psro
+    strategies = {"Balanced": "Balanced", "Hoarder": "Hoarder"}
+    meta = build_metagame(strategies, 2, 4, FAST, seed=1)
+    seen = []
+    out, meta2, steps = psro(strategies, meta, 2, dict(generations=1, population=3, elite=1, games=4),
+                             FAST, seed=0, bootstrap=3, on_step=lambda s, m, st: seen.append(st.iteration))
+    assert list(out) == ["Balanced", "Hoarder", "PSRO-1", "PSRO-2"] and seen == [1, 2]
+    assert meta2.names == list(out) and len(meta2.samples) == len(profiles(4, 2))
+    first = steps[0]
+    assert first.start == "Balanced" and first.mixture == pytest.approx([1.0, 0.0])
+    assert first.exploitability >= first.response_gain - 1e-12
+    assert set(first.to_dict()) >= {"mixture", "response", "exploitability", "tuning"}
+
+
+def test_psro_resumed_equals_uninterrupted():
+    from monopoly_sim import psro
+    strategies = {"Balanced": "Balanced", "Builder": "Builder"}
+    meta = build_metagame(strategies, 2, 4, FAST, seed=1)
+    opts = dict(generations=1, population=3, elite=1, games=4)
+    whole, meta_whole, _ = psro(strategies, meta, 2, opts, FAST, seed=3, bootstrap=2)
+    half, meta_half, _ = psro(strategies, meta, 1, opts, FAST, seed=3, bootstrap=2)
+    rest, meta_rest, steps = psro(half, meta_half, 1, opts, FAST, seed=3, bootstrap=2, first_index=2)
+    assert rest == whole and meta_rest.samples == meta_whole.samples
+    assert steps[0].iteration == 2 and steps[0].response_name == "PSRO-2"

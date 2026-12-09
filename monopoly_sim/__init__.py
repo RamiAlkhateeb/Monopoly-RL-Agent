@@ -7,7 +7,8 @@ from .agents import (
 from .board import Board, Space, get_board, standard_board
 from .engine import Game, GameResult
 from .evaluate import Evaluation, evaluate, holdout_pool
-from .metagame import MetaGame, SymmetricGame, analyse, build_metagame
+from .metagame import MetaGame, SymmetricGame, analyse, build_metagame, load_strategies
+from .psro import PSROStep, psro
 from .rules import Rules
 from .runner import GameOutcome, GameSpec, play_games
 from .simulate import TournamentResult, run_tournament
@@ -25,6 +26,7 @@ __all__ = [
     "TournamentResult", "run_tournament",
     "wilson_interval", "paired_comparison", "holm",
     "Evaluation", "evaluate", "holdout_pool",
-    "MetaGame", "SymmetricGame", "build_metagame", "analyse",
+    "MetaGame", "SymmetricGame", "build_metagame", "analyse", "load_strategies",
+    "PSROStep", "psro",
     "CrossEntropySearch", "TuneResult", "tune",
 ]

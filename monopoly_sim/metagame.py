@@ -31,7 +31,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
-from .agents import Params, StrategySpec, agent_from_spec
+from .agents import PARAM_NAMES, Params, StrategySpec, agent_from_spec
 from .rules import Rules
 from .runner import GameSpec, play_games
 
@@ -51,6 +51,7 @@ class MetaGame:
     # profile -> one row per game: payoff of each distinct strategy of the profile
     # (sorted by strategy index), averaged over the seats holding it.
     samples: Dict[Profile, List[Tuple[float, ...]]]
+    seed: Optional[int] = None          # seed of the game seeds (needed to extend the game)
 
     @property
     def num_strategies(self) -> int:
@@ -90,12 +91,14 @@ class MetaGame:
         return SymmetricGame(table or self.table(), self.num_strategies, self.num_players)
 
     # -------------------------------------------------------------- persistence
-    def save(self, path: str, strategies: Optional[Mapping[str, StrategySpec]] = None) -> None:
+    def save(self, path: str, strategies: Optional[Mapping[str, StrategySpec]] = None,
+             rules: Optional[Rules] = None) -> None:
         data = {
             "names": self.names,
             "num_players": self.num_players,
-            "strategies": {n: (dict(zip(Params.__dataclass_fields__, s.as_vector()))
-                               if isinstance(s, Params) else s)
+            "seed": self.seed,
+            "rules": rules.__dict__ if rules is not None else None,
+            "strategies": {n: (dict(zip(PARAM_NAMES, s.as_vector())) if isinstance(s, Params) else s)
                            for n, s in (strategies or {}).items()},
             "samples": [{"profile": list(p), "rows": [[round(v, 6) for v in r] for r in rows]}
                         for p, rows in self.samples.items()],
@@ -110,32 +113,55 @@ class MetaGame:
         with opener(path, "rt") as f:
             data = json.load(f)
         samples = {tuple(e["profile"]): [tuple(r) for r in e["rows"]] for e in data["samples"]}
-        return cls(data["names"], data["num_players"], samples)
+        return cls(data["names"], data["num_players"], samples, data.get("seed"))
+
+
+def load_strategies(path: str) -> Dict[str, StrategySpec]:
+    """The strategies stored with a saved meta-game (presets and 'Random' by name)."""
+    opener = gzip.open if path.endswith(".gz") else open
+    with opener(path, "rt") as f:
+        data = json.load(f)
+    return {n: (Params(*(v[k] for k in PARAM_NAMES)) if isinstance(v, dict) else v)
+            for n, v in data["strategies"].items()}
 
 
 def build_metagame(strategies: Mapping[str, StrategySpec], num_players: int = 3,
                    games_per_profile: int = 300, rules: Optional[Rules] = None, seed: int = 0,
-                   workers: Optional[int] = 1) -> MetaGame:
+                   workers: Optional[int] = 1, base: Optional[MetaGame] = None) -> MetaGame:
     """Simulate ``games_per_profile`` games for every profile. All profiles use the
-    same list of game seeds (common random numbers), and seats rotate cyclically."""
+    same list of game seeds (common random numbers), and seats rotate cyclically.
+
+    With ``base`` (a meta-game of the first strategies of ``strategies``, built with the
+    same seed, rules and number of games), only profiles that contain a new strategy are
+    simulated; the result is the same as building everything again."""
     names = list(strategies)
+    if base is not None:
+        if (names[:len(base.names)] != base.names or base.num_players != num_players
+                or base.games_per_profile != games_per_profile):
+            raise ValueError("base must hold the first strategies, same players and games")
+        if base.seed is not None and base.seed != seed:
+            raise ValueError(f"base was built with seed {base.seed}, not {seed}")
     rng = random.Random(seed)
     seeds = [rng.randrange(2 ** 32) for _ in range(games_per_profile)]
     specs: List[GameSpec] = []
     index: List[Tuple[Profile, Profile]] = []
     for prof in profiles(len(names), num_players):
+        if base is not None and prof in base.samples:
+            continue
         for g, game_seed in enumerate(seeds):
             shift = g % num_players
             seating = prof[shift:] + prof[:shift]
             players = tuple(agent_from_spec(strategies[names[s]], names[s]) for s in seating)
             specs.append(GameSpec(players, game_seed))
             index.append((prof, seating))
-    samples: Dict[Profile, List[Tuple[float, ...]]] = {p: [] for p in profiles(len(names), num_players)}
+    samples: Dict[Profile, List[Tuple[float, ...]]] = {
+        p: (list(base.samples[p]) if base is not None and p in base.samples else [])
+        for p in profiles(len(names), num_players)}
     for (prof, seating), out in zip(index, play_games(specs, rules, workers)):
         row = tuple(statistics.fmean(out.shares[k] for k, s in enumerate(seating) if s == d)
                     for d in sorted(set(prof)))
         samples[prof].append(row)
-    return MetaGame(names, num_players, samples)
+    return MetaGame(names, num_players, samples, seed)
 
 
 # =========================================================================== analysis

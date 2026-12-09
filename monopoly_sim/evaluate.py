@@ -109,11 +109,13 @@ def evaluate(candidates: Mapping[str, StrategySpec], opponents: Mapping[str, Str
     return Evaluation(names, shares, num_players)
 
 
-def holdout_pool(size: int = 30, seed: int = 12345, include_random: bool = True) -> Dict[str, StrategySpec]:
-    """Opponents never used for tuning: parameter vectors drawn uniformly from
-    PARAM_BOUNDS (named H00, H01, ...) plus, optionally, the random agent."""
+def holdout_pool(size: int = 30, seed: int = 12345, include_random: bool = True,
+                 prefix: str = "H") -> Dict[str, StrategySpec]:
+    """A pool of random strategies: parameter vectors drawn uniformly from PARAM_BOUNDS
+    (named H00, H01, ... with the default prefix) plus, optionally, the random agent.
+    Used with a seed never used for tuning, it is a held-out pool."""
     rng = random.Random(seed)
-    pool: Dict[str, StrategySpec] = {f"H{i:02d}": random_params(rng) for i in range(size)}
+    pool: Dict[str, StrategySpec] = {f"{prefix}{i:02d}": random_params(rng) for i in range(size)}
     if include_random:
         pool["Random"] = "Random"
     return pool
