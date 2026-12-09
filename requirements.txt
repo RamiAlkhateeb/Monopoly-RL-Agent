@@ -1,0 +1,6 @@
+# The simulator (monopoly_sim) uses only the Python standard library (Python >= 3.9).
+# For running the tests:
+pytest>=7
+# Only for the archived thesis notebook in legacy/thesis_code:
+numpy
+matplotlib
