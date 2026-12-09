@@ -1,0 +1,38 @@
+{
+ "settings": {
+  "meta_games": 900,
+  "alpha": 50.0,
+  "population": 50,
+  "bootstrap": 200,
+  "replicator_starts": 10,
+  "generations": 30,
+  "cem_population": 24,
+  "cem_elite": 6,
+  "cem_games": 300,
+  "eval_games": 4500,
+  "holdout_size": 30
+ },
+ "seed": 2026,
+ "workers": 4,
+ "rules": {
+  "start_money": 1500,
+  "go_salary": 200,
+  "max_rounds": 200,
+  "jail_fine": 50,
+  "max_jail_turns": 3,
+  "cards": true,
+  "trading": true,
+  "trade_proposals_per_turn": 1,
+  "auction_increment": 10,
+  "unmortgage_interest": 0.1,
+  "end_on_first_bankruptcy": false
+ },
+ "num_players": 3,
+ "git_commit": "4393f219d01f841457262813a795548d182c27cb",
+ "python": "3.13.18",
+ "timings_seconds": {
+  "metagame": 360.12450885772705,
+  "tuning": 580.4794199466705,
+  "evaluation": 309.6143305301666
+ }
+}

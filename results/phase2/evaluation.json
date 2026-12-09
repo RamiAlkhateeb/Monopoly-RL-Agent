@@ -1,0 +1,507 @@
+{
+ "training_pool": {
+  "games": 4500,
+  "candidates": {
+   "Tuned": {
+    "win_rate": 0.43777777777777777,
+    "ci": [
+     0.42334152132451763,
+     0.45232018045469247
+    ]
+   },
+   "Balanced": {
+    "win_rate": 0.4128888888888889,
+    "ci": [
+     0.3985835827163217,
+     0.4273427997745724
+    ],
+    "diff_vs_tuned": -0.024888888888888887,
+    "diff_ci": [
+     -0.04163111861299773,
+     -0.00814665916478004
+    ],
+    "p_holm": 0.007142929777816498
+   },
+   "Cautious": {
+    "win_rate": 0.20644444444444446,
+    "ci": [
+     0.19487116875158217,
+     0.21851850285676216
+    ],
+    "diff_vs_tuned": -0.23133333333333334,
+    "diff_ci": [
+     -0.24918874969553795,
+     -0.21347791697112872
+    ],
+    "p_holm": 0.0
+   },
+   "Aggressive": {
+    "win_rate": 0.3788888888888889,
+    "ci": [
+     0.36482392775109845,
+     0.3931604560691497
+    ],
+    "diff_vs_tuned": -0.058888888888888886,
+    "diff_ci": [
+     -0.0753579129024301,
+     -0.04241986487534767
+    ],
+    "p_holm": 7.229550291754094e-12
+   },
+   "Collector": {
+    "win_rate": 0.3522222222222222,
+    "ci": [
+     0.33839732531384636,
+     0.36629921641177743
+    ],
+    "diff_vs_tuned": -0.08555555555555555,
+    "diff_ci": [
+     -0.10231392042027004,
+     -0.06879719069084106
+    ],
+    "p_holm": 0.0
+   },
+   "Blocker": {
+    "win_rate": 0.20866666666666667,
+    "ci": [
+     0.19704474574649913,
+     0.22078557936973056
+    ],
+    "diff_vs_tuned": -0.2291111111111111,
+    "diff_ci": [
+     -0.24493011216985197,
+     -0.21329211005237023
+    ],
+    "p_holm": 0.0
+   },
+   "Builder": {
+    "win_rate": 0.444,
+    "ci": [
+     0.42953681896095575,
+     0.4585587126403333
+    ],
+    "diff_vs_tuned": 0.006222222222222222,
+    "diff_ci": [
+     -0.010670147583707192,
+     0.023114592028151637
+    ],
+    "p_holm": 0.47032124520251317
+   },
+   "BuyAll": {
+    "win_rate": 0.26911111111111113,
+    "ci": [
+     0.2563539812529998,
+     0.2822621192777117
+    ],
+    "diff_vs_tuned": -0.16866666666666666,
+    "diff_ci": [
+     -0.1850640286674828,
+     -0.1522693046658505
+    ],
+    "p_holm": 0.0
+   },
+   "Random": {
+    "win_rate": 0.09133333333333334,
+    "ci": [
+     0.08326109982744506,
+     0.10010272007243776
+    ],
+    "diff_vs_tuned": -0.34644444444444444,
+    "diff_ci": [
+     -0.3627251568880328,
+     -0.3301637320008561
+    ],
+    "p_holm": 0.0
+   }
+  }
+ },
+ "holdout_pool": {
+  "games": 4500,
+  "candidates": {
+   "Tuned": {
+    "win_rate": 0.5304444444444445,
+    "ci": [
+     0.5158428023757329,
+     0.5449941506822966
+    ]
+   },
+   "Balanced": {
+    "win_rate": 0.5522222222222222,
+    "ci": [
+     0.5376547311938793,
+     0.5667006262414265
+    ],
+    "diff_vs_tuned": 0.021777777777777778,
+    "diff_ci": [
+     0.00482911246805956,
+     0.038726443087495996
+    ],
+    "p_holm": 0.035361321484403074
+   },
+   "Cautious": {
+    "win_rate": 0.5073333333333333,
+    "ci": [
+     0.492725901957253,
+     0.5219282546187687
+    ],
+    "diff_vs_tuned": -0.02311111111111111,
+    "diff_ci": [
+     -0.0411326762404139,
+     -0.005089545981808323
+    ],
+    "p_holm": 0.035361321484403074
+   },
+   "Aggressive": {
+    "win_rate": 0.6124444444444445,
+    "ci": [
+     0.5981195226981054,
+     0.6265775448008938
+    ],
+    "diff_vs_tuned": 0.082,
+    "diff_ci": [
+     0.06471391981432684,
+     0.09928608018567317
+    ],
+    "p_holm": 0.0
+   },
+   "Collector": {
+    "win_rate": 0.5784444444444444,
+    "ci": [
+     0.5639554701288989,
+     0.5927995986994541
+    ],
+    "diff_vs_tuned": 0.048,
+    "diff_ci": [
+     0.030179421286896938,
+     0.06582057871310307
+    ],
+    "p_holm": 5.187421328045616e-07
+   },
+   "Blocker": {
+    "win_rate": 0.5362222222222223,
+    "ci": [
+     0.5216269170924706,
+     0.5507557350860608
+    ],
+    "diff_vs_tuned": 0.0057777777777777775,
+    "diff_ci": [
+     -0.010023600631120774,
+     0.02157915618667633
+    ],
+    "p_holm": 0.4735749842644066
+   },
+   "Builder": {
+    "win_rate": 0.5955555555555555,
+    "ci": [
+     0.5811402248316889,
+     0.6098078760073814
+    ],
+    "diff_vs_tuned": 0.0651111111111111,
+    "diff_ci": [
+     0.04777471687977802,
+     0.08244750534244419
+    ],
+    "p_holm": 1.092459456231154e-12
+   },
+   "BuyAll": {
+    "win_rate": 0.5913333333333334,
+    "ci": [
+     0.5768981651674344,
+     0.6056126940066539
+    ],
+    "diff_vs_tuned": 0.06088888888888889,
+    "diff_ci": [
+     0.04273242446123677,
+     0.079045353316541
+    ],
+    "p_holm": 2.465772031001734e-10
+   },
+   "Random": {
+    "win_rate": 0.1922222222222222,
+    "ci": [
+     0.18097342181093562,
+     0.20399606734694237
+    ],
+    "diff_vs_tuned": -0.3382222222222222,
+    "diff_ci": [
+     -0.3561468131757449,
+     -0.3202976312686995
+    ],
+    "p_holm": 0.0
+   }
+  }
+ },
+ "holdout_params": {
+  "H00": {
+   "cash_reserve": 355.1079,
+   "base_value": 0.3575,
+   "set_bonus": 0.0834,
+   "block_bonus": 1.0869,
+   "build_reserve": 962.4343,
+   "trade_margin": 0.6565,
+   "jail_exit": 0.1877
+  },
+  "H01": {
+   "cash_reserve": 622.7638,
+   "base_value": 0.7112,
+   "set_bonus": 0.0017,
+   "block_bonus": 2.7256,
+   "build_reserve": 612.3015,
+   "trade_margin": 0.5531,
+   "jail_exit": 0.8197
+  },
+  "H02": {
+   "cash_reserve": 963.3786,
+   "base_value": 0.0278,
+   "set_bonus": 0.9027,
+   "block_bonus": 1.7464,
+   "build_reserve": 294.6578,
+   "trade_margin": 0.9628,
+   "jail_exit": 0.229
+  },
+  "H03": {
+   "cash_reserve": 415.7895,
+   "base_value": 1.0023,
+   "set_bonus": 2.7149,
+   "block_bonus": 1.4033,
+   "build_reserve": 90.4774,
+   "trade_margin": 0.7542,
+   "jail_exit": 0.4115
+  },
+  "H04": {
+   "cash_reserve": 339.1903,
+   "base_value": 1.2766,
+   "set_bonus": 1.0484,
+   "block_bonus": 2.9914,
+   "build_reserve": 555.223,
+   "trade_margin": 0.372,
+   "jail_exit": 0.2765
+  },
+  "H05": {
+   "cash_reserve": 16.9968,
+   "base_value": 1.4423,
+   "set_bonus": 2.0539,
+   "block_bonus": 1.589,
+   "build_reserve": 292.7595,
+   "trade_margin": 0.3533,
+   "jail_exit": 0.8039
+  },
+  "H06": {
+   "cash_reserve": 184.1331,
+   "base_value": 1.5856,
+   "set_bonus": 1.5559,
+   "block_bonus": 1.9736,
+   "build_reserve": 723.1886,
+   "trade_margin": 0.0599,
+   "jail_exit": 0.723
+  },
+  "H07": {
+   "cash_reserve": 489.8428,
+   "base_value": 1.8595,
+   "set_bonus": 0.6262,
+   "block_bonus": 2.7809,
+   "build_reserve": 257.8653,
+   "trade_margin": 0.3879,
+   "jail_exit": 0.9387
+  },
+  "H08": {
+   "cash_reserve": 775.0431,
+   "base_value": 1.3342,
+   "set_bonus": 2.2752,
+   "block_bonus": 1.5947,
+   "build_reserve": 786.3293,
+   "trade_margin": 0.5208,
+   "jail_exit": 0.8786
+  },
+  "H09": {
+   "cash_reserve": 863.5813,
+   "base_value": 0.2495,
+   "set_bonus": 2.5892,
+   "block_bonus": 1.7605,
+   "build_reserve": 650.2953,
+   "trade_margin": 0.6849,
+   "jail_exit": 0.6433
+  },
+  "H10": {
+   "cash_reserve": 576.075,
+   "base_value": 1.1475,
+   "set_bonus": 0.6883,
+   "block_bonus": 2.6158,
+   "build_reserve": 3.9361,
+   "trade_margin": 0.8292,
+   "jail_exit": 0.7374
+  },
+  "H11": {
+   "cash_reserve": 469.422,
+   "base_value": 0.464,
+   "set_bonus": 0.1273,
+   "block_bonus": 2.4673,
+   "build_reserve": 6.788,
+   "trade_margin": 0.8913,
+   "jail_exit": 0.0979
+  },
+  "H12": {
+   "cash_reserve": 806.2348,
+   "base_value": 0.7523,
+   "set_bonus": 2.4797,
+   "block_bonus": 2.1946,
+   "build_reserve": 897.4869,
+   "trade_margin": 0.7208,
+   "jail_exit": 0.8789
+  },
+  "H13": {
+   "cash_reserve": 985.0491,
+   "base_value": 1.9736,
+   "set_bonus": 2.4385,
+   "block_bonus": 0.7697,
+   "build_reserve": 213.0921,
+   "trade_margin": 0.8637,
+   "jail_exit": 0.9743
+  },
+  "H14": {
+   "cash_reserve": 448.438,
+   "base_value": 0.0318,
+   "set_bonus": 0.8787,
+   "block_bonus": 2.4982,
+   "build_reserve": 155.0717,
+   "trade_margin": 0.1013,
+   "jail_exit": 0.679
+  },
+  "H15": {
+   "cash_reserve": 527.212,
+   "base_value": 1.988,
+   "set_bonus": 1.6707,
+   "block_bonus": 2.2711,
+   "build_reserve": 781.5492,
+   "trade_margin": 0.0264,
+   "jail_exit": 0.1609
+  },
+  "H16": {
+   "cash_reserve": 795.5132,
+   "base_value": 0.6889,
+   "set_bonus": 0.138,
+   "block_bonus": 0.9094,
+   "build_reserve": 914.5423,
+   "trade_margin": 0.9044,
+   "jail_exit": 0.7142
+  },
+  "H17": {
+   "cash_reserve": 373.4195,
+   "base_value": 1.9752,
+   "set_bonus": 1.1136,
+   "block_bonus": 0.7249,
+   "build_reserve": 773.1246,
+   "trade_margin": 0.3053,
+   "jail_exit": 0.5142
+  },
+  "H18": {
+   "cash_reserve": 562.1918,
+   "base_value": 0.8598,
+   "set_bonus": 2.6076,
+   "block_bonus": 0.1167,
+   "build_reserve": 891.6455,
+   "trade_margin": 0.1023,
+   "jail_exit": 0.2833
+  },
+  "H19": {
+   "cash_reserve": 470.2564,
+   "base_value": 1.2199,
+   "set_bonus": 1.7563,
+   "block_bonus": 2.3814,
+   "build_reserve": 914.164,
+   "trade_margin": 0.7954,
+   "jail_exit": 0.795
+  },
+  "H20": {
+   "cash_reserve": 554.2795,
+   "base_value": 1.2392,
+   "set_bonus": 2.2233,
+   "block_bonus": 0.7324,
+   "build_reserve": 344.4006,
+   "trade_margin": 0.338,
+   "jail_exit": 0.5432
+  },
+  "H21": {
+   "cash_reserve": 815.8281,
+   "base_value": 0.1276,
+   "set_bonus": 1.6875,
+   "block_bonus": 1.0932,
+   "build_reserve": 774.3778,
+   "trade_margin": 0.7637,
+   "jail_exit": 0.3513
+  },
+  "H22": {
+   "cash_reserve": 15.3026,
+   "base_value": 0.3244,
+   "set_bonus": 2.7283,
+   "block_bonus": 2.5645,
+   "build_reserve": 896.557,
+   "trade_margin": 0.4096,
+   "jail_exit": 0.5863
+  },
+  "H23": {
+   "cash_reserve": 796.6429,
+   "base_value": 0.907,
+   "set_bonus": 2.6984,
+   "block_bonus": 1.9798,
+   "build_reserve": 274.0946,
+   "trade_margin": 0.8448,
+   "jail_exit": 0.057
+  },
+  "H24": {
+   "cash_reserve": 981.2913,
+   "base_value": 0.3372,
+   "set_bonus": 1.3674,
+   "block_bonus": 1.0737,
+   "build_reserve": 742.4764,
+   "trade_margin": 0.137,
+   "jail_exit": 0.4962
+  },
+  "H25": {
+   "cash_reserve": 88.2822,
+   "base_value": 1.1093,
+   "set_bonus": 0.8365,
+   "block_bonus": 0.5446,
+   "build_reserve": 618.3711,
+   "trade_margin": 0.79,
+   "jail_exit": 0.4532
+  },
+  "H26": {
+   "cash_reserve": 103.8511,
+   "base_value": 1.0402,
+   "set_bonus": 2.9694,
+   "block_bonus": 0.7874,
+   "build_reserve": 326.3771,
+   "trade_margin": 0.7026,
+   "jail_exit": 0.417
+  },
+  "H27": {
+   "cash_reserve": 561.0309,
+   "base_value": 1.3927,
+   "set_bonus": 1.0807,
+   "block_bonus": 2.8787,
+   "build_reserve": 34.568,
+   "trade_margin": 0.7056,
+   "jail_exit": 0.4814
+  },
+  "H28": {
+   "cash_reserve": 650.0154,
+   "base_value": 1.0089,
+   "set_bonus": 0.6424,
+   "block_bonus": 0.0176,
+   "build_reserve": 896.8715,
+   "trade_margin": 0.6032,
+   "jail_exit": 0.6136
+  },
+  "H29": {
+   "cash_reserve": 297.2923,
+   "base_value": 0.3993,
+   "set_bonus": 2.1799,
+   "block_bonus": 0.1167,
+   "build_reserve": 960.701,
+   "trade_margin": 0.4943,
+   "jail_exit": 0.6426
+  },
+  "Random": "Random"
+ }
+}
