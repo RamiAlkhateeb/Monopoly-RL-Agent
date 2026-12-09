@@ -7,6 +7,7 @@ name = "monopoly-sim"
 version = "0.1.0"
 description = "Multiplayer Monopoly-style simulator with parameterised heuristic strategies"
 requires-python = ">=3.9"
+license = {text = "MIT"}
 dependencies = []
 
 [project.optional-dependencies]

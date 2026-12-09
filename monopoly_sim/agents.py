@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import astuple, dataclass, fields
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 from .board import HOTEL
 
@@ -65,6 +65,9 @@ class Agent:
 
     def accept_trade(self, state, seat: int, offer: TradeOffer) -> bool:
         return False
+
+    def trade_result(self, state, seat: int, offer: TradeOffer, accepted: bool) -> None:
+        """Told to the proposer once the responder has answered (after the trade, if any)."""
 
     def leave_jail_early(self, state, seat: int) -> bool:
         """Pay the fine (or use a card) before rolling instead of trying for a double?"""
@@ -114,10 +117,44 @@ PARAM_BOUNDS: Dict[str, Tuple[float, float]] = {
 }
 
 
+def params_from_unit(unit: Sequence[float]) -> Params:
+    """Map a point of the unit cube [0, 1]^7 to parameters (clipped to PARAM_BOUNDS)."""
+    if len(unit) != len(PARAM_NAMES):
+        raise ValueError(f"expected {len(PARAM_NAMES)} values, got {len(unit)}")
+    values = []
+    for u, name in zip(unit, PARAM_NAMES):
+        lo, hi = PARAM_BOUNDS[name]
+        values.append(lo + min(1.0, max(0.0, u)) * (hi - lo))
+    return Params(*values)
+
+
+def params_to_unit(params: Params) -> List[float]:
+    """Inverse of ``params_from_unit`` (values outside PARAM_BOUNDS are clipped)."""
+    out = []
+    for v, name in zip(params.as_vector(), PARAM_NAMES):
+        lo, hi = PARAM_BOUNDS[name]
+        out.append(min(1.0, max(0.0, (v - lo) / (hi - lo))))
+    return out
+
+
+def random_params(rng: random.Random) -> Params:
+    """Parameters drawn uniformly from PARAM_BOUNDS."""
+    return params_from_unit([rng.random() for _ in PARAM_NAMES])
+
+
 class ParametricAgent(Agent):
     def __init__(self, name: str, params: Params):
         super().__init__(name)
         self.p = params
+        # Rejected offers: (responder, give, take) -> (ownership when rejected, cash offered).
+        self._rejected: Dict[Tuple[int, Tuple[int, ...], Tuple[int, ...]], Tuple[tuple, int]] = {}
+
+    def new_game(self, seat, seed):
+        self._rejected.clear()
+
+    def trade_result(self, state, seat, offer, accepted):
+        if not accepted:
+            self._rejected[(offer.responder, offer.give, offer.take)] = (tuple(state.owner), offer.cash)
 
     # ---------------------------------------------------------------- valuation
     def set_shares(self, state, seat: int, index: int) -> Tuple[float, float]:
@@ -212,6 +249,13 @@ class ParametricAgent(Agent):
         budget = state.money[seat] - self.p.cash_reserve
         best: Optional[TradeOffer] = None
         best_surplus = 0.0
+        owners = tuple(state.owner) if self._rejected else None
+
+        def refused_before(responder, give, take, cash):
+            # The same offer (or a cheaper one) was refused and no property has changed hands since.
+            seen = self._rejected.get((responder, give, take)) if owners else None
+            return seen is not None and seen[0] == owners and cash <= seen[1]
+
         mine_tradable = [i for i in state.owned_by(seat) if state.tradable(i)]
         for o in state.opponents(seat):
             wanted = [q for q in state.owned_by(o)
@@ -219,14 +263,15 @@ class ParametricAgent(Agent):
             for q in wanted:
                 v = self.value(state, seat, q)
                 price = int(min(v / margin, budget))
-                if price > 0 and v - price > best_surplus:
+                if price > 0 and v - price > best_surplus and not refused_before(o, (), (q,), price):
                     best, best_surplus = TradeOffer(seat, o, take=(q,), cash=price), v - price
                 for g in mine_tradable:
                     # Giving away part of the same set would defeat the purpose.
                     if g in state.board.set_of[q] or not self._completes_my_set(state, o, g):
                         continue
                     keep = self.value(state, seat, g)
-                    if v >= margin * keep and v - keep > best_surplus:
+                    if (v >= margin * keep and v - keep > best_surplus
+                            and not refused_before(o, (g,), (q,), 0)):
                         best, best_surplus = TradeOffer(seat, o, give=(g,), take=(q,)), v - keep
         return best
 
@@ -250,6 +295,20 @@ PRESETS: Dict[str, Params] = {
     "BuyAll":     Params(0, 10.0, 0.0, 0.0, 0, 0.0, 0.0),
     "Hoarder":    Params(0, 0.0, 0.0, 0.0, 10 ** 9, 10.0, 1.0),
 }
+
+
+StrategySpec = Union[str, Params]
+
+
+def agent_from_spec(spec: StrategySpec, name: Optional[str] = None) -> Agent:
+    """A fresh agent from ``"Random"``, a preset name, or a ``Params``."""
+    if isinstance(spec, Params):
+        return ParametricAgent(name or "Parametric", spec)
+    if spec == "Random":
+        return RandomAgent(name or "Random")
+    if spec in PRESETS:
+        return ParametricAgent(name or spec, PRESETS[spec])
+    raise ValueError(f"unknown strategy {spec!r}; use a Params, 'Random' or one of {list(PRESETS)}")
 
 
 def preset_agents(names: Sequence[str] = ()) -> List[Agent]:

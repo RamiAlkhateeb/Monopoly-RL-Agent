@@ -376,8 +376,13 @@ class Game:
             self.stats["invalid_offers"] += 1
             return
         self.stats["trade_offers"] += 1
-        if not self.agents[offer.responder].accept_trade(s, offer.responder, offer):
-            return
+        accepted = bool(self.agents[offer.responder].accept_trade(s, offer.responder, offer))
+        if accepted:
+            self._apply_trade(offer)
+        self.agents[offer.proposer].trade_result(s, offer.proposer, offer, accepted)
+
+    def _apply_trade(self, offer: TradeOffer) -> None:
+        s = self.state
         for i in offer.give:
             s.owner[i] = offer.responder
         for i in offer.take:

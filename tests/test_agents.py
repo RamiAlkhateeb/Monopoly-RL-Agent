@@ -117,3 +117,25 @@ def test_liquidation_order_least_valuable_first():
     s.owner[1] = s.owner[3] = s.owner[39] = 0
     order = a.liquidation_order(s, 0)
     assert order[0] in (1, 3) and order[-1] == 39
+
+
+def test_refused_offer_is_not_repeated_until_ownership_changes():
+    s, a = state(), agent()
+    s.owner[1], s.owner[3] = 0, 1
+    a.new_game(0, 0)
+    offer = a.propose_trade(s, 0)
+    a.trade_result(s, 0, offer, accepted=False)
+    assert a.propose_trade(s, 0) is None
+    s.owner[6] = 2                                                      # something changed hands
+    assert a.propose_trade(s, 0) == offer
+    a.trade_result(s, 0, offer, accepted=False)
+    a.new_game(0, 0)                                                    # memory is per game
+    assert a.propose_trade(s, 0) == offer
+
+
+def test_unit_cube_mapping():
+    from monopoly_sim import params_from_unit, params_to_unit
+    p = PRESETS["Balanced"]
+    assert params_from_unit(params_to_unit(p)).as_vector() == pytest.approx(p.as_vector())
+    assert params_from_unit([0.0] * 7).as_vector() == [PARAM_BOUNDS[n][0] for n in PARAM_NAMES]
+    assert params_to_unit(PRESETS["BuyAll"])[1] == 1.0                  # clipped to the bounds

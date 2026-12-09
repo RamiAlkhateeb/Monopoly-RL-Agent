@@ -6,7 +6,6 @@ Example:
 from __future__ import annotations
 
 import argparse
-import math
 import random
 import statistics
 from collections import Counter
@@ -14,19 +13,10 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .agents import PRESETS, Agent, preset_agents
-from .engine import Game, GameResult
+from .engine import Game
 from .rules import Rules
-
-
-def wilson_interval(successes: float, n: int, z: float = 1.96) -> Tuple[float, float]:
-    """Wilson score interval for a binomial proportion (fractional successes allowed)."""
-    if n <= 0:
-        return (0.0, 1.0)
-    p = successes / n
-    denom = 1 + z * z / n
-    centre = (p + z * z / (2 * n)) / denom
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
-    return (max(0.0, centre - half), min(1.0, centre + half))
+from .runner import GameSpec, play_games
+from .stats import wilson_interval
 
 
 @dataclass
@@ -66,10 +56,11 @@ class TournamentResult:
 
 
 def run_tournament(players: Sequence[Agent], n_games: int, rules: Optional[Rules] = None,
-                   seed: int = 0) -> TournamentResult:
+                   seed: int = 0, workers: Optional[int] = 1) -> TournamentResult:
     """All ``players`` (agents) sit at every game. Seats rotate cyclically, so with ``n_games``
     a multiple of the number of players everyone sits in every seat equally often.
-    Each game gets its own seed drawn from ``seed``, so runs are reproducible."""
+    Each game gets its own seed drawn from ``seed``, so runs are reproducible, whatever
+    the number of ``workers`` (processes; None = one per CPU)."""
     names = [p.name for p in players]
     if len(set(names)) != len(names):
         raise ValueError("player names must be unique")
@@ -81,20 +72,19 @@ def run_tournament(players: Sequence[Agent], n_games: int, rules: Optional[Rules
     rounds: List[int] = []
     tied = 0
     k = len(players)
+    specs = []
     for g in range(n_games):
         shift = g % k
-        seated = list(players[shift:]) + list(players[:shift])
-        result: GameResult = Game(seated, rules, seed=rng.randrange(2 ** 32)).play()
-        for p in seated:
+        specs.append(GameSpec(tuple(players[shift:]) + tuple(players[:shift]), rng.randrange(2 ** 32)))
+    for spec, out in zip(specs, play_games(specs, rules, workers)):
+        for p, share in zip(spec.players, out.shares):
             played[p.name] += 1
-        share = 1.0 / len(result.winners)
-        if len(result.winners) > 1:
+            wins[p.name] += share
+        if sum(1 for x in out.shares if x > 0) > 1:
             tied += 1
-        for name in result.winner_names:
-            wins[name] += share
-        end_reasons[result.end_reason] += 1
-        rounds.append(result.rounds)
-        stats.update(result.stats)
+        end_reasons[out.end_reason] += 1
+        rounds.append(out.rounds)
+        stats.update(out.stats)
     return TournamentResult(names, n_games, wins, played, tied, end_reasons, rounds, stats)
 
 
@@ -108,6 +98,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     ap.add_argument("--no-trading", action="store_true")
     ap.add_argument("--no-cards", action="store_true")
     ap.add_argument("--end-on-first-bankruptcy", action="store_true")
+    ap.add_argument("--workers", type=int, default=1, help="processes (0 = one per CPU)")
     ap.add_argument("--show-game", action="store_true",
                     help="print the log of a single game (with --seed) instead of a tournament")
     args = ap.parse_args(argv)
@@ -128,7 +119,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         Game(players, rules, seed=args.seed, log=print).play()
         return
 
-    result = run_tournament(players, args.games, rules, seed=args.seed)
+    result = run_tournament(players, args.games, rules, seed=args.seed, workers=args.workers)
     print(f"rules: {rules}")
     print(result.table())
     print(result.summary())

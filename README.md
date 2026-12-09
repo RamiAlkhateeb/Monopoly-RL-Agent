@@ -6,9 +6,14 @@ author's master's thesis work at HIAST.
 
 Written from scratch in plain Python (standard library only).
 
-**Status:** the rules engine, agent interface, a parametric strategy family and a seeded
-tournament runner are done and tested. Next steps: tuning strategies, learning agents and
-a game-theoretic analysis of the strategy space.
+**Status:**
+- Done and tested:
+  - the rules engine, the agent interface and a parametric strategy family;
+  - a reproducible evaluation protocol;
+  - an empirical game-theoretic analysis of the strategy space;
+  - a tuned best response.
+- First results: [`results/phase2/report.md`](results/phase2/report.md).
+- Next: iterating best responses over the meta-game, and learning agents.
 
 ## Layout
 
@@ -20,8 +25,14 @@ a game-theoretic analysis of the strategy space.
 | `monopoly_sim/state.py` | `GameState`: the full game state plus rent, net-worth and legality queries. |
 | `monopoly_sim/engine.py` | `Game`: plays one game, asks the agents for decisions and enforces the rules. |
 | `monopoly_sim/agents.py` | The `Agent` interface, `ParametricAgent`, presets and `RandomAgent`. |
+| `monopoly_sim/runner.py` | Plays many games on several processes; results do not depend on the number of processes. |
 | `monopoly_sim/simulate.py` | Seeded tournaments with seat rotation and 95% Wilson intervals; command line. |
-| `tests/` | Unit tests for every rule and agent decision, plus invariant checks over many games. |
+| `monopoly_sim/stats.py` | Intervals, paired tests and Holm correction. |
+| `monopoly_sim/evaluate.py` | Evaluation of candidates on shared games against an opponent pool; held-out pool. |
+| `monopoly_sim/metagame.py` | Empirical game-theoretic analysis: payoff table, regret, replicator dynamics, alpha-Rank. |
+| `monopoly_sim/tuning.py` | Cross-entropy search for a best response over the 7 strategy parameters. |
+| `experiments/phase2.py` | The phase-2 experiment; writes `results/phase2/`. |
+| `tests/` | Unit tests for every rule, agent decision and analysis tool, plus invariant checks over many games. |
 
 ## Quick start
 
@@ -44,8 +55,14 @@ Print the log of one game:
 python -m monopoly_sim --show-game --seed 2
 ```
 
-Other options: `--max-rounds N`, `--no-trading`, `--no-cards`, `--end-on-first-bankruptcy`
-(see `python -m monopoly_sim --help`).
+Other options: `--max-rounds N`, `--no-trading`, `--no-cards`, `--end-on-first-bankruptcy`,
+`--workers N` (see `python -m monopoly_sim --help`).
+
+Reproduce the phase-2 results (about 20 minutes on 4 cores; `--quick` for a smoke run):
+
+```bash
+python experiments/phase2.py
+```
 
 From Python:
 
@@ -120,6 +137,7 @@ one is ignored.
 | `build(state, seat)` | Squares to build on, in order (one house each). |
 | `unmortgage(state, seat)` | Properties to lift the mortgage from. |
 | `propose_trade(state, seat)` / `accept_trade(state, seat, offer)` | Trading. |
+| `trade_result(state, seat, offer, accepted)` | Tells the proposer the answer. |
 | `leave_jail_early(state, seat)` | Pay or use a card instead of rolling? |
 | `liquidation_order(state, seat)` | Order of properties for raising cash. |
 
@@ -153,7 +171,8 @@ How each decision uses them:
 - **Auctions:** bid up to the value, within the reserve.
 - **Building:** add houses greedily for the most extra rent per unit spent.
 - **Trading:** ask for a property that completes a set, for cash or as a swap for a
-  property that completes the other player's set.
+  property that completes the other player's set. A refused offer is not repeated until
+  some property changes hands.
 
 The parameters form a vector (`Params.as_vector()`, `Params.from_vector()`, `PARAM_BOUNDS`)
 for search and optimisation.
@@ -171,17 +190,54 @@ Presets (hand-set starting points, not tuned):
 | `BuyAll`, `Hoarder` | Sanity baselines: buy everything / never buy anything. |
 | `Random` | `RandomAgent`: random legal decisions. |
 
+## Analysis tools
+
+**Evaluation protocol** (`evaluate`):
+- Every candidate plays the same games: same seeds, seats and opponents (common random
+  numbers).
+- Opponents are drawn from a pool. `holdout_pool` builds a pool that was never used for
+  tuning: random parameter vectors plus the random agent.
+- Differences between candidates use a paired test, with Holm correction across
+  comparisons.
+
+**Meta-game** (`build_metagame`, `analyse`):
+- Each player picks one strategy from a set, and its payoff is its win share.
+- Seats rotate, so the game is symmetric and a payoff depends only on the multiset of
+  strategies at the table. The payoff of every such profile is estimated by simulation,
+  with the same seeds for every profile.
+- On this empirical game:
+  - fitness against a mixture of strategies;
+  - regret (0 at a symmetric Nash equilibrium);
+  - equilibria found by replicator dynamics;
+  - alpha-Rank, a ranking from an evolutionary process: one population, with the
+    opponents of an N-player table drawn from it.
+- Intervals come from a bootstrap over games.
+
+**Tuning** (`tune`):
+- The cross-entropy method on the unit cube of the 7 parameters.
+- In each generation every candidate plays the same new games, and the current search
+  mean is always one of the candidates, so its score is the learning curve.
+
 ## Reproducibility
 
 - A game is fully determined by its seed: dice, deck order and the seeds passed to agents.
 - `run_tournament` draws one seed per game from its own seed and rotates seats cyclically,
   so every player sits in every position equally often.
 - Win rates are reported with 95% Wilson score intervals.
+- Games can run on several processes (`workers`). Every game is fixed by its seed and
+  agents reset at the start of each game, so results are identical for any number of
+  processes.
+- `experiments/phase2.py` stores its settings, the git commit and all meta-game samples
+  next to its report.
 
 ## History
 
 The code used for the thesis experiments is not part of the current tree. It is kept in the
 git history (commit `d55dd00` and earlier).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
 
 ## Contact
 

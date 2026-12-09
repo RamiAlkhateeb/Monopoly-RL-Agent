@@ -10,4 +10,5 @@ dist/
 .venv/
 venv/
 *.log
-results/
+results/*
+!results/phase2/
