@@ -11,9 +11,13 @@ Written from scratch in plain Python (standard library only).
   - the rules engine, the agent interface and a parametric strategy family;
   - a reproducible evaluation protocol;
   - an empirical game-theoretic analysis of the strategy space;
-  - a tuned best response.
-- First results: [`results/phase2/report.md`](results/phase2/report.md).
-- Next: iterating best responses over the meta-game, and learning agents.
+  - tuned best responses, including PSRO (iterated best responses to the equilibrium).
+- Results:
+  - [`results/phase2/report.md`](results/phase2/report.md): meta-game of the hand-designed
+    strategies, one tuned best response, held-out evaluation;
+  - [`results/phase3/report.md`](results/phase3/report.md): PSRO, a robust best response,
+    and robustness checks (4 players, no trading, first-bankruptcy endings).
+- Next: learning agents.
 
 ## Layout
 
@@ -31,7 +35,9 @@ Written from scratch in plain Python (standard library only).
 | `monopoly_sim/evaluate.py` | Evaluation of candidates on shared games against an opponent pool; held-out pool. |
 | `monopoly_sim/metagame.py` | Empirical game-theoretic analysis: payoff table, regret, replicator dynamics, alpha-Rank. |
 | `monopoly_sim/tuning.py` | Cross-entropy search for a best response over the 7 strategy parameters. |
+| `monopoly_sim/psro.py` | PSRO: iterated best responses to the equilibrium of a growing meta-game. |
 | `experiments/phase2.py` | The phase-2 experiment; writes `results/phase2/`. |
+| `experiments/phase3.py` | The phase-3 experiment (needs `results/phase2/`); writes `results/phase3/`. |
 | `tests/` | Unit tests for every rule, agent decision and analysis tool, plus invariant checks over many games. |
 
 ## Quick start
@@ -58,11 +64,17 @@ python -m monopoly_sim --show-game --seed 2
 Other options: `--max-rounds N`, `--no-trading`, `--no-cards`, `--end-on-first-bankruptcy`,
 `--workers N` (see `python -m monopoly_sim --help`).
 
-Reproduce the phase-2 results (about 20 minutes on 4 cores; `--quick` for a smoke run):
+Reproduce the results (`--quick` for a smoke run, `--reuse` to keep finished stages):
 
 ```bash
 python experiments/phase2.py
 ```
+
+```bash
+python experiments/phase3.py
+```
+
+Phase 2 takes about 20 minutes on 4 cores and phase 3 about 75.
 
 From Python:
 
@@ -212,6 +224,18 @@ Presets (hand-set starting points, not tuned):
   - alpha-Rank, a ranking from an evolutionary process: one population, with the
     opponents of an N-player table drawn from it.
 - Intervals come from a bootstrap over games.
+
+**Meta-games can grow:** `build_metagame(..., base=old)` simulates only the profiles that
+contain a new strategy. It uses the same seeds, so the result equals a full rebuild.
+
+**PSRO** (`psro`). Each iteration:
+1. solves the meta-game (replicator dynamics);
+2. tunes a best response against opponents drawn from the equilibrium mixture, starting
+   from the strategy that does best against it;
+3. adds the response to the meta-game.
+
+How much the previous equilibrium can be exploited by the enlarged strategy set measures
+progress. An interrupted run resumes with the same result.
 
 **Tuning** (`tune`):
 - The cross-entropy method on the unit cube of the 7 parameters.

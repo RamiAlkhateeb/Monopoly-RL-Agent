@@ -12,3 +12,4 @@ venv/
 *.log
 results/*
 !results/phase2/
+!results/phase3/
