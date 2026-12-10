@@ -1,0 +1,44 @@
+{
+ "settings": {
+  "psro_iterations": 8,
+  "psro_tune": {
+   "generations": 15,
+   "population": 24,
+   "elite": 6,
+   "games": 400,
+   "init_std": 0.15
+  },
+  "bootstrap": 100,
+  "check_games": 10000,
+  "eval_games": 4500,
+  "holdout_size": 30,
+  "alpha": 50.0,
+  "population": 50,
+  "replicator_starts": 5
+ },
+ "seed": 3030,
+ "psro_seed": 3040,
+ "phase2_seed": 2026,
+ "workers": 4,
+ "rules": {
+  "start_money": 1500,
+  "go_salary": 200,
+  "max_rounds": 200,
+  "jail_fine": 50,
+  "max_jail_turns": 3,
+  "cards": true,
+  "trading": true,
+  "trade_proposals_per_turn": 1,
+  "auction_increment": 10,
+  "unmortgage_interest": 0.1,
+  "end_on_first_bankruptcy": false
+ },
+ "git_commit": "86125d6d6ae72d8d376e271703e123cd32e07a0f",
+ "python": "3.13.18",
+ "timings_seconds": {
+  "psro": 2009.3390917778015,
+  "analysis": 38.1608407497406,
+  "check": 294.3290936946869,
+  "evaluation": 699.6194508075714
+ }
+}
