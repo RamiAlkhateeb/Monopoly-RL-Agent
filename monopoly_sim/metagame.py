@@ -132,23 +132,28 @@ def build_metagame(strategies: Mapping[str, StrategySpec], num_players: int = 3,
     same list of game seeds (common random numbers), and seats rotate cyclically.
 
     With ``base`` (a meta-game of the first strategies of ``strategies``, built with the
-    same seed, rules and number of games), only profiles that contain a new strategy are
-    simulated; the result is the same as building everything again."""
+    same seed and rules and at most ``games_per_profile`` games), only the missing games
+    are simulated: every game of a profile with a new strategy, and the extra games of
+    the old profiles. The result is the same as building everything again, because game
+    ``g`` of a profile always uses the same seed and seating."""
     names = list(strategies)
+    done = 0
     if base is not None:
         if (names[:len(base.names)] != base.names or base.num_players != num_players
-                or base.games_per_profile != games_per_profile):
-            raise ValueError("base must hold the first strategies, same players and games")
+                or base.games_per_profile > games_per_profile):
+            raise ValueError("base must hold the first strategies, with the same players "
+                             "and at most as many games")
         if base.seed is not None and base.seed != seed:
             raise ValueError(f"base was built with seed {base.seed}, not {seed}")
+        done = base.games_per_profile
     rng = random.Random(seed)
     seeds = [rng.randrange(2 ** 32) for _ in range(games_per_profile)]
     specs: List[GameSpec] = []
     index: List[Tuple[Profile, Profile]] = []
     for prof in profiles(len(names), num_players):
-        if base is not None and prof in base.samples:
-            continue
-        for g, game_seed in enumerate(seeds):
+        first = done if base is not None and prof in base.samples else 0
+        for g in range(first, games_per_profile):
+            game_seed = seeds[g]
             shift = g % num_players
             seating = prof[shift:] + prof[:shift]
             players = tuple(agent_from_spec(strategies[names[s]], names[s]) for s in seating)

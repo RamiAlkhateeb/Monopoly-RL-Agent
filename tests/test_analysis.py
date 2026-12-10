@@ -3,7 +3,7 @@ import random
 import pytest
 
 from monopoly_sim import (
-    PRESETS, GameSpec, ParametricAgent, Rules, build_metagame, analyse, evaluate,
+    PRESETS, GameSpec, ParametricAgent, Params, Rules, build_metagame, analyse, evaluate,
     holdout_pool, play_games, preset_agents, run_tournament, tune, PARAM_BOUNDS, PARAM_NAMES,
 )
 from monopoly_sim.metagame import MetaGame, SymmetricGame, profiles, stationary_distribution
@@ -197,6 +197,18 @@ def test_extending_a_metagame_equals_building_it_whole(tmp_path):
     assert load_strategies(path) == full
 
 
+def test_topping_up_a_metagame_equals_building_it_whole():
+    small = {"Balanced": "Balanced", "Builder": "Builder"}
+    full = dict(small, Tuned=PRESETS["Collector"])
+    base = build_metagame(small, 3, 2, FAST, seed=5)
+    more = build_metagame(small, 3, 5, FAST, seed=5, base=base)
+    assert more.samples == build_metagame(small, 3, 5, FAST, seed=5).samples
+    both = build_metagame(full, 3, 5, FAST, seed=5, base=base)
+    assert both.samples == build_metagame(full, 3, 5, FAST, seed=5).samples
+    with pytest.raises(ValueError):
+        build_metagame(small, 3, 1, FAST, seed=5, base=base)
+
+
 def test_psro_adds_responses():
     from monopoly_sim import psro
     strategies = {"Balanced": "Balanced", "Hoarder": "Hoarder"}
@@ -222,3 +234,16 @@ def test_psro_resumed_equals_uninterrupted():
     rest, meta_rest, steps = psro(half, meta_half, 1, opts, FAST, seed=3, bootstrap=2, first_index=2)
     assert rest == whole and meta_rest.samples == meta_whole.samples
     assert steps[0].iteration == 2 and steps[0].response_name == "PSRO-2"
+
+
+def test_exploitability_check():
+    from monopoly_sim import exploitability_check
+    strategies = {"Balanced": "Balanced", "Builder": "Builder", "Hoarder": "Hoarder"}
+    opts = dict(generations=1, population=3, elite=1, games=4)
+    result, ev = exploitability_check(strategies, {"Builder": 0.75, "Balanced": 0.25, "Hoarder": 0.0},
+                                      2, opts, games=6, rules=FAST, seed=2)
+    assert ev.names == ["Response", "Builder", "Balanced"]
+    assert ev.games == 6 and isinstance(result.params, Params)
+    again, ev2 = exploitability_check(strategies, {"Builder": 0.75, "Balanced": 0.25}, 2, opts,
+                                      games=6, rules=FAST, seed=2)
+    assert again.params == result.params and ev2.win_rate("Response") == ev.win_rate("Response")

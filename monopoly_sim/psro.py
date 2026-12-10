@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
 from .agents import PARAM_NAMES, PRESETS, Params, StrategySpec
+from .evaluate import Evaluation, evaluate
 from .metagame import MetaGame, SymmetricGame, build_metagame
 from .rules import Rules
 from .stats import percentile
@@ -145,6 +146,30 @@ def psro(strategies: Mapping[str, StrategySpec], meta: MetaGame, iterations: int
         if on_step:
             on_step(dict(strategies), meta, step)
     return strategies, meta, steps
+
+
+def exploitability_check(strategies: Mapping[str, StrategySpec], mixture: Mapping[str, float],
+                         num_players: int, tune_options: Optional[dict] = None, games: int = 10000,
+                         rules: Optional[Rules] = None, seed: int = 0, workers: Optional[int] = 1,
+                         log: Optional[Callable[[str], None]] = None) -> Tuple[TuneResult, Evaluation]:
+    """A fresh best response to ``mixture`` (weights by strategy name), tuned as in a PSRO
+    step from the strategy with the largest weight, then evaluated against the mixture in
+    ``games`` games, together with the mixture's own strategies (candidate "Response").
+
+    The response's win share minus 1/N estimates how much the mixture can be exploited,
+    with much less noise than the meta-game estimate of a PSRO step. It is still a lower
+    bound on the exploitability: the search may miss better responses."""
+    support = {n: w for n, w in mixture.items() if w > 0}
+    opponents = {n: strategies[n] for n in support}
+    weights = list(support.values())
+    start = max(support, key=support.get)
+    rng = random.Random(f"check-{seed}")
+    result = tune(opponents, weights, num_players, init=as_params(strategies[start]), rules=rules,
+                  seed=rng.randrange(2 ** 32), workers=workers, log=log, **dict(tune_options or {}))
+    candidates = {"Response": result.params, **opponents}
+    ev = evaluate(candidates, opponents, weights, num_players, games, rules,
+                  seed=rng.randrange(2 ** 32), workers=workers)
+    return result, ev
 
 
 def mixture_summary(names: List[str], x: List[float], threshold: float = 0.01) -> str:

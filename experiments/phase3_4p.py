@@ -6,16 +6,25 @@ B. Evaluation in 4-player games against the core presets, the held-out pool and 
    final 4-player equilibrium.
 C. Transfer: 3-player and 4-player PSRO strategies, each at the other table size,
    against that size's final PSRO equilibrium.
+D. Exploitability check: a fresh best response to each final equilibrium (3 and 4
+   players), evaluated with many games.
 
-    python experiments/phase3_4p.py            # full run (about 90 minutes on 4 cores)
+    python experiments/phase3_4p.py            # full run (about 2 hours on 4 cores)
     python experiments/phase3_4p.py --quick    # small smoke run
     python experiments/phase3_4p.py --reuse    # keep finished stages in --out; resumes PSRO
+
+    # the precise run: 1000 games per profile and per search candidate
+    python experiments/phase3_4p.py --games 1000 --tune-games 1000 --out results/phase3_4p_1000
+
+With --games above the 400 games of the phase-3 meta-game, its first 400 games per
+profile are kept and only the rest are simulated.
 
 Needs results/phase2 and results/phase3. Writes to --out (default results/phase3_4p).
 """
 from __future__ import annotations
 
 import argparse
+import copy
 import os
 import platform
 import sys
@@ -26,21 +35,21 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 from monopoly_sim import (  # noqa: E402
-    PARAM_NAMES, PRESETS, MetaGame, Rules, analyse, build_metagame, evaluate, holdout_pool,
-    load_strategies, psro,
+    PARAM_NAMES, PRESETS, MetaGame, Rules, analyse, build_metagame, evaluate,
+    exploitability_check, holdout_pool, load_strategies, psro,
 )
 from monopoly_sim.psro import mixture_summary, solve  # noqa: E402
 from monopoly_sim.runner import resolve_workers  # noqa: E402
 from phase2 import CORE, git_commit, params_dict, pct  # noqa: E402
 from phase3 import ev_summary, load_json, save_json  # noqa: E402
 
-FULL = dict(base_games=400, psro_iterations=4,
+FULL = dict(games=400, psro_iterations=4,
             psro_tune=dict(generations=15, population=24, elite=6, games=400, init_std=0.15),
-            bootstrap=100, eval_games=4500, holdout_size=30,
+            bootstrap=100, eval_games=4500, check_games=10000, holdout_size=30,
             alpha=50.0, population=50, replicator_starts=3)
-QUICK = dict(base_games=4, psro_iterations=2,
+QUICK = dict(games=4, psro_iterations=2,
              psro_tune=dict(generations=1, population=4, elite=2, games=8, init_std=0.15),
-             bootstrap=5, eval_games=16, holdout_size=4,
+             bootstrap=5, eval_games=16, check_games=16, holdout_size=4,
              alpha=50.0, population=50, replicator_starts=2)
 PREFIX = "PSRO4P-"
 
@@ -70,8 +79,17 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=4040)
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--reuse", action="store_true")
+    ap.add_argument("--games", type=int, help="games per meta-game profile (default 400)")
+    ap.add_argument("--tune-games", type=int, help="games per search candidate (default 400)")
+    ap.add_argument("--iterations", type=int, help="PSRO iterations in all (default 4)")
     args = ap.parse_args()
-    cfg = QUICK if args.quick else FULL
+    cfg = copy.deepcopy(QUICK if args.quick else FULL)
+    if args.games:
+        cfg["games"] = args.games
+    if args.tune_games:
+        cfg["psro_tune"]["games"] = args.tune_games
+    if args.iterations:
+        cfg["psro_iterations"] = args.iterations
     workers = resolve_workers(args.workers)
     out = lambda name: os.path.join(args.out, name)  # noqa: E731
     have = lambda name: args.reuse and os.path.exists(out(name))  # noqa: E731
@@ -89,13 +107,27 @@ def main() -> None:
         steps = load_json(out("psro.json"))
         meta = MetaGame.load(out("psro_metagame.json.gz"))
         strategies = load_strategies(out("psro_metagame.json.gz"))
+    elif have("base_metagame.json.gz"):
+        steps = []
+        strategies = load_strategies(base_path)
+        meta = MetaGame.load(out("base_metagame.json.gz"))
     else:
         steps = []
         strategies = load_strategies(base_path)
         if args.quick:
-            meta = build_metagame(strategies, 4, cfg["base_games"], rules, seed=args.seed, workers=workers)
+            meta = build_metagame(strategies, 4, cfg["games"], rules, seed=args.seed, workers=workers)
         else:
             meta = MetaGame.load(base_path)
+            if cfg["games"] > meta.games_per_profile:
+                log(f"[A] topping up the 4-player meta-game from {meta.games_per_profile} to "
+                    f"{cfg['games']} games per profile")
+                meta = build_metagame(strategies, 4, cfg["games"], rules, seed=meta.seed,
+                                      workers=workers, base=meta)
+                meta.save(out("base_metagame.json.gz"), strategies, rules)
+                timings["top_up"] = time.time() - t0
+                t0 = time.time()
+            elif cfg["games"] < meta.games_per_profile:
+                raise SystemExit(f"--games must be at least {meta.games_per_profile}")
     remaining = cfg["psro_iterations"] - len(steps)
     if remaining > 0:
         log(f"[A] 4-player PSRO: {remaining} iteration(s) from {len(meta.names)} strategies")
@@ -175,6 +207,24 @@ def main() -> None:
         save_json(out("transfer.json"), transfer)
         timings["transfer"] = time.time() - t0
 
+    # ------------------------------------------------------------------ D: exploitability check
+    if have("check.json"):
+        check = load_json(out("check.json"))
+    else:
+        t0 = time.time()
+        check = {}
+        for k, (key, strats, nm, x) in enumerate((("3p", strategies3, meta3.names, x3),
+                                                  ("4p", strategies, names, x4))):
+            n_players = int(key[0])
+            mix = {n: w for n, w in zip(nm, x) if w > 0}
+            log(f"[D] exploitability check, {n_players} players: response to {mixture_summary(nm, x)}")
+            result, ev = exploitability_check(strats, mix, n_players, cfg["psro_tune"], cfg["check_games"],
+                                              rules, seed=args.seed + 40 + k, workers=workers, log=log)
+            check[key] = {"mixture": mix, "response": params_dict(result.params),
+                          "tuning": result.to_dict(), "evaluation": ev_summary(ev, max(mix, key=mix.get))}
+        save_json(out("check.json"), check)
+        timings["check"] = time.time() - t0
+
     save_json(out("config.json"), {
         "settings": cfg, "seed": args.seed, "phase2_seed": p2_seed, "workers": workers,
         "rules": rules.__dict__, "base_metagame": base_path, "base_seed": MetaGame.load(base_path).seed,
@@ -187,10 +237,11 @@ def main() -> None:
          "in `config.json`.", "",
          "## A. PSRO with 4 players", "",
          f"Start: the 4-player meta-game of phase 3 ({n_base} strategies: the core presets, the "
-         f"3-player Tuned, Robust and PSRO-4; {meta.games_per_profile} games per profile). Same "
-         f"procedure as the 3-player run: {cfg['psro_tune']['generations']} generations of "
-         f"{cfg['psro_tune']['population']} candidates, {cfg['psro_tune']['games']} games each, per "
-         "iteration. Intervals: 95% bootstrap over games.", "",
+         f"3-player Tuned, Robust and PSRO-4), with {meta.games_per_profile} games per profile"
+         + (" (the first 400 from phase 3)" if meta.games_per_profile > 400 else "") + ". "
+         f"Each iteration searches {cfg['psro_tune']['generations']} generations of "
+         f"{cfg['psro_tune']['population']} candidates, {cfg['psro_tune']['games']} games each. "
+         "Intervals: 95% bootstrap over games.", "",
          "| Iteration | Equilibrium before the step | Search started from | Response vs mixture (pts above fair) [95% CI] | Response − start strategy (pts) [95% CI] | Exploitability found (pts) |",
          "|---|---|---|---|---|---|"]
     for s in steps:
@@ -237,6 +288,32 @@ def main() -> None:
     L += [""]
     L += ev_table(transfer["3p"], "3 players, against the 3-player equilibrium", "", 1 / 3)
     L += ev_table(transfer["4p"], "4 players, against the 4-player equilibrium", "", 0.25)
+    L += ["## D. Exploitability check", "",
+          "A fresh best response to each final equilibrium, found with the PSRO search settings "
+          "(starting from the equilibrium strategy with the largest weight), plays "
+          f"{cfg['check_games']} games against the equilibrium, as do the equilibrium strategies "
+          "themselves (same games). Its win share above the fair share estimates how much the "
+          "equilibrium can be exploited; this is a lower bound, since the search may miss "
+          "better responses.", "",
+          "| Table | Equilibrium | Response win % [95% CI] | Response − fair (pts) [95% CI] | "
+          "Response − main equilibrium strategy (pts) [95% CI] | p (paired, Holm) |",
+          "|---|---|---|---|---|---|"]
+    for key in ("3p", "4p"):
+        c = check[key]
+        fair_k = 1 / int(key[0])
+        r = c["evaluation"]["candidates"]["Response"]
+        mix = ", ".join(f"{n} {100 * w:.1f}%" for n, w in sorted(c["mixture"].items(), key=lambda t: -t[1]))
+        L.append(f"| {key[0]} players | {mix} | {pct(r['win_rate'])} [{pct(r['ci'][0])}, {pct(r['ci'][1])}] "
+                 f"| {100 * (r['win_rate'] - fair_k):+.1f} [{100 * (r['ci'][0] - fair_k):+.1f}, "
+                 f"{100 * (r['ci'][1] - fair_k):+.1f}] | {100 * r['diff']:+.1f} [{100 * r['diff_ci'][0]:+.1f}, "
+                 f"{100 * r['diff_ci'][1]:+.1f}] | {r['p_holm']:.2g} |")
+    L += ["", "| Parameter | " + " | ".join(f"Response, {k[0]} players" for k in ("3p", "4p")) + " |",
+          "|---|---|---|"]
+    for p in PARAM_NAMES:
+        L.append(f"| {p} | " + " | ".join(f"{check[k]['response'][p]:.3g}" for k in ("3p", "4p")) + " |")
+    L += [""]
+    for key in ("3p", "4p"):
+        L += ev_table(check[key]["evaluation"], f"{key[0]} players", "", 1 / int(key[0]))
     L += ["Run time (s): " + ", ".join(f"{k} {v:.0f}" for k, v in timings.items())
           + f" on {workers} processes.", ""]
     with open(out("report.md"), "w") as f:
