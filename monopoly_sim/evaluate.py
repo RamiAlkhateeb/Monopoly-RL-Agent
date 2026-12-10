@@ -7,12 +7,12 @@ with a paired test, and p-values for several comparisons are Holm-corrected.
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .agents import StrategySpec, agent_from_spec, random_params
 from .rules import Rules
-from .runner import GameSpec, play_games
+from .runner import GameOutcome, GameSpec, play_games
 from .stats import Comparison, holm, paired_comparison, wilson_interval
 
 
@@ -49,6 +49,8 @@ class Evaluation:
     names: List[str]
     shares: Dict[str, List[float]]          # per game, same games for every candidate
     num_players: int
+    setups: List[Setup] = field(default_factory=list)
+    outcomes: Dict[str, List[GameOutcome]] = field(default_factory=dict)  # with keep_outcomes
 
     @property
     def games(self) -> int:
@@ -92,9 +94,10 @@ class Evaluation:
 def evaluate(candidates: Mapping[str, StrategySpec], opponents: Mapping[str, StrategySpec],
              weights: Optional[Sequence[float]] = None, num_players: int = 3, games: int = 2000,
              rules: Optional[Rules] = None, seed: int = 0,
-             workers: Optional[int] = 1) -> Evaluation:
+             workers: Optional[int] = 1, keep_outcomes: bool = False) -> Evaluation:
     """Every candidate plays ``games`` games, the same ones, against opponents drawn
-    from ``opponents`` (with ``weights``, uniform by default)."""
+    from ``opponents`` (with ``weights``, uniform by default). With ``keep_outcomes``
+    the full outcome of every game (including per-seat statistics) is kept."""
     rng = random.Random(seed)
     setups = make_setups(list(opponents), weights, num_players, games, rng)
     names = list(candidates)
@@ -103,10 +106,13 @@ def evaluate(candidates: Mapping[str, StrategySpec], opponents: Mapping[str, Str
         specs.extend(specs_for(candidates[n], n, setups, opponents))
     outcomes = play_games(specs, rules, workers)
     shares: Dict[str, List[float]] = {}
+    kept: Dict[str, List[GameOutcome]] = {}
     for k, n in enumerate(names):
         chunk = outcomes[k * games:(k + 1) * games]
         shares[n] = [out.shares[st.seat] for st, out in zip(setups, chunk)]
-    return Evaluation(names, shares, num_players)
+        if keep_outcomes:
+            kept[n] = chunk
+    return Evaluation(names, shares, num_players, setups, kept)
 
 
 def holdout_pool(size: int = 30, seed: int = 12345, include_random: bool = True,

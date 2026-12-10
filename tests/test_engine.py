@@ -417,6 +417,21 @@ def test_invariants_over_random_games():
         for deck in ("chance", "community"):
             held = sum(1 for cards in g.held_cards for c in cards if c.deck == deck)
             assert len(g.decks[deck]) + held == 16
+        seat = res.seat_stats
+        total = lambda k: sum(st[k] for st in seat)  # noqa: E731
+        assert total("buys") == res.stats.get("buys", 0)
+        assert total("auction_wins") == res.stats.get("auctions", 0)
+        assert total("trades") == 2 * res.stats.get("trades", 0)
+        assert total("trades_in") == total("trades_out") and total("trade_cash") == 0
+        assert total("rent_paid") == total("rent_received")
+        assert total("houses_built") == res.stats.get("houses_built", 0)
+        assert total("bankruptcies_caused") <= res.stats.get("bankruptcies", 0)
+        for p, st in enumerate(seat):
+            assert (st["bankrupt_round"] > 0) == s.bankrupt[p]
+            assert st["properties_end"] == len(s.owned_by(p))
+            assert st["auction_spend"] <= st["auction_list"] * 10
+            if st["sets_end"]:
+                assert 0 < st["first_set_round"] <= res.rounds
 
 
 def test_wilson_interval():

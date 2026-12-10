@@ -29,13 +29,15 @@ class GameOutcome:
     rounds: int
     end_reason: str
     stats: Dict[str, int]
+    seat_stats: Tuple[Dict[str, int], ...] = ()     # per seat, see engine.SEAT_STATS
 
 
 def play_game(spec: GameSpec, rules: Optional[Rules] = None) -> GameOutcome:
     result = Game(list(spec.players), rules, seed=spec.seed).play()
     share = 1.0 / len(result.winners)
     shares = tuple(share if seat in result.winners else 0.0 for seat in range(len(spec.players)))
-    return GameOutcome(shares, result.rounds, result.end_reason, result.stats)
+    return GameOutcome(shares, result.rounds, result.end_reason, result.stats,
+                       tuple(result.seat_stats))
 
 
 def resolve_workers(workers: Optional[int]) -> int:

@@ -42,6 +42,24 @@ class GameResult:
     rounds: int
     end_reason: str               # "last_player_standing" | "round_limit" | "first_bankruptcy"
     stats: Dict[str, int] = field(default_factory=dict)
+    seat_stats: List[Dict[str, int]] = field(default_factory=list)   # see SEAT_STATS
+
+
+SEAT_STATS = {
+    "buys": "properties bought at list price", "buy_spend": "money paid for them",
+    "declined": "affordable properties not bought (sent to auction)",
+    "unaffordable": "properties landed on without the money to buy",
+    "auction_wins": "auctions won", "auction_spend": "money paid at auctions",
+    "auction_list": "list price of the properties won at auction",
+    "trades": "accepted trades taken part in", "trades_in": "properties received in trades",
+    "trades_out": "properties given in trades", "trade_cash": "net cash received in trades",
+    "houses_built": "houses (and hotels) built", "rent_paid": "rent paid",
+    "rent_received": "rent received", "mortgages": "mortgages taken to raise cash",
+    "first_set_round": "round in which a full colour group was first owned (0: never)",
+    "bankrupt_round": "round of bankruptcy (0: not bankrupt)",
+    "bankruptcies_caused": "opponents bankrupted by a debt to this player",
+    "sets_end": "full colour groups owned at the end", "properties_end": "properties owned at the end",
+}
 
 
 class Game:
@@ -73,6 +91,7 @@ class Game:
             setup_rng.shuffle(deck)
         self.held_cards: List[List[C.Card]] = [[] for _ in self.agents]
         self.stats: Counter = Counter()
+        self.seat_stats: List[Counter] = [Counter(dict.fromkeys(SEAT_STATS, 0)) for _ in self.agents]
         for seat, agent in enumerate(self.agents):
             agent.new_game(seat, setup_rng.randrange(2 ** 32))
 
@@ -123,11 +142,23 @@ class Game:
         winners = [p for p in active if worth[p] == best]
         self._say(f"Game over ({end_reason}, round {rounds}). "
                   f"Winner(s): {', '.join(self._name(p) for p in winners)}")
+        for p, st in enumerate(self.seat_stats):
+            st["properties_end"] = len(s.owned_by(p))
+            st["sets_end"] = sum(1 for g in self.board.groups.values()
+                                 if all(s.owner[j] == p for j in g))
         return GameResult(
             winners=winners, winner_names=[self.agents[p].name for p in winners],
             names=[a.name for a in self.agents], net_worth=worth, money=s.money[:],
             bankrupt=s.bankrupt[:], rounds=rounds, end_reason=end_reason,
-            stats=dict(self.stats))
+            stats=dict(self.stats), seat_stats=[dict(st) for st in self.seat_stats])
+
+    def _note_ownership(self, seat: Optional[int]) -> None:
+        """Record the first round in which ``seat`` owns a full colour group."""
+        if seat is None or self.seat_stats[seat]["first_set_round"]:
+            return
+        s = self.state
+        if any(all(s.owner[j] == seat for j in g) for g in self.board.groups.values()):
+            self.seat_stats[seat]["first_set_round"] = s.round
 
     # ================================================================ a turn
     def play_turn(self, seat: int) -> None:
@@ -177,6 +208,7 @@ class Game:
                 built += 1
         if built:
             self.stats["houses_built"] += built
+            self.seat_stats[seat]["houses_built"] += built
             self._say(f"{self._name(seat)} builds {built} house(s).")
 
     # ================================================================ movement
@@ -261,7 +293,9 @@ class Game:
             self._offer_purchase(seat, i)
         elif owner != seat and rent > 0:
             self._say(f"{self._name(seat)} owes {rent} rent to {self._name(owner)}.")
-            self._charge(seat, owner, rent)
+            if self._charge(seat, owner, rent):
+                self.seat_stats[seat]["rent_paid"] += rent
+                self.seat_stats[owner]["rent_received"] += rent
             self.stats["rent_payments"] += 1
 
     def _draw(self, seat: int, deck_name: str, dice_total: int) -> None:
@@ -318,12 +352,18 @@ class Game:
     def _offer_purchase(self, seat: int, i: int) -> None:
         s = self.state
         cost = self.board.spaces[i].cost
-        if s.money[seat] >= cost and self.agents[seat].buy(s, seat, i):
+        affordable = s.money[seat] >= cost
+        if affordable and self.agents[seat].buy(s, seat, i):
             s.owner[i] = seat
             s.money[seat] -= cost
             self.stats["buys"] += 1
+            st = self.seat_stats[seat]
+            st["buys"] += 1
+            st["buy_spend"] += cost
+            self._note_ownership(seat)
             self._say(f"{self._name(seat)} buys {self._sq(i)} for {cost}.")
         else:
+            self.seat_stats[seat]["declined" if affordable else "unaffordable"] += 1
             self._auction(i, after_seat=seat)
 
     def _auction(self, i: int, after_seat: int) -> None:
@@ -349,6 +389,11 @@ class Game:
         s.owner[i] = winner
         s.money[winner] -= price
         self.stats["auctions"] += 1
+        st = self.seat_stats[winner]
+        st["auction_wins"] += 1
+        st["auction_spend"] += price
+        st["auction_list"] += self.board.spaces[i].cost
+        self._note_ownership(winner)
         self._say(f"{self._name(winner)} wins {self._sq(i)} at auction for {price}.")
 
     # ================================================================ trading
@@ -390,6 +435,14 @@ class Game:
         s.money[offer.proposer] -= offer.cash
         s.money[offer.responder] += offer.cash
         self.stats["trades"] += 1
+        for seat, got, gave, cash in ((offer.proposer, offer.take, offer.give, -offer.cash),
+                                      (offer.responder, offer.give, offer.take, offer.cash)):
+            st = self.seat_stats[seat]
+            st["trades"] += 1
+            st["trades_in"] += len(got)
+            st["trades_out"] += len(gave)
+            st["trade_cash"] += cash
+            self._note_ownership(seat)
         self._say(f"DEAL: {self._name(offer.proposer)} gives "
                   f"{[self._sq(i) for i in offer.give]} + {offer.cash} cash to "
                   f"{self._name(offer.responder)} for {[self._sq(i) for i in offer.take]}.")
@@ -429,6 +482,7 @@ class Game:
                 s.mortgaged[i] = True
                 s.money[seat] += board.spaces[i].mortgage_value
                 self.stats["mortgages"] += 1
+                self.seat_stats[seat]["mortgages"] += 1
                 if s.money[seat] >= needed:
                     return
 
@@ -455,4 +509,8 @@ class Game:
         s.bankrupt[debtor] = True
         self._release(debtor)
         self.stats["bankruptcies"] += 1
+        self.seat_stats[debtor]["bankrupt_round"] = s.round
+        if creditor is not None:
+            self.seat_stats[creditor]["bankruptcies_caused"] += 1
+            self._note_ownership(creditor)
         self._say(f"{self._name(debtor)} is BANKRUPT; assets go to {self._name(creditor)}.")
