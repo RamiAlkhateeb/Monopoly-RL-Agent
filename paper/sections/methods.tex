@@ -84,8 +84,11 @@ After step 3, the \emph{gain} $f_{\text{new}}(x_k) - 1/N$ measures how much the 
 exploits the old equilibrium; we bootstrap its confidence interval. The largest gain of any
 strategy in the extended set, $\max_s f_s(x_k) - 1/N$, is a lower bound on the
 exploitability of $x_k$: better responses may exist outside the set. PSRO is converging when
-this bound is near zero. Because each gain is measured on the meta-game's $G$ games per
-profile, the bound cannot resolve effects smaller than the sampling noise. We therefore add
-a final \emph{exploitability check}. A fresh response to the final equilibrium is searched
-with the same settings, then evaluated against that equilibrium in $10^4$ games, together
-with the equilibrium strategies themselves.
+this bound is near zero. The bound has two weaknesses. It is measured on the meta-game's $G$
+games per profile, so it cannot resolve effects smaller than the sampling noise. And it rests
+on one run of a stochastic local search, which can miss a better response. We therefore add
+an independent \emph{exploitability check}. A fresh response to the equilibrium is searched
+with the same settings but its own seed, then evaluated against that equilibrium in $10^4$
+games, together with the equilibrium strategies themselves. The equilibria we report are those
+that pass this check: the fresh response gains less than two points, and its interval
+includes zero.

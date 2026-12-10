@@ -40,25 +40,58 @@ strength against another.
 \subsection{PSRO at three players}
 \label{sec:res-psro3}
 
-Starting from the preset meta-game, we ran four PSRO iterations (Table~\ref{tab:psro},
-top). The first response exploits the preset equilibrium by 13.8 points. Each later
-response gains less: 11.7, 7.0, and finally 0.8 points, with a 95\% interval of
-$[-1.2, 2.7]$ that includes zero. The final equilibrium mixes three responses: PSRO-3 (57\%),
-PSRO-1 (28\%) and PSRO-4 (15\%). $\alpha$-Rank instead puts its mass on PSRO-4 (ranked first
-in 92\% of bootstrap resamples), a strategy with only 15\% weight in the Nash mixture and a
-pure regret of 3.1 points. Once the strategy set contains strong responses, the two
-solution concepts disagree.
+Starting from the preset meta-game, we ran PSRO at three players (Table~\ref{tab:psro}, top;
+Figure~\ref{fig:psro}). The first response exploits the preset equilibrium by 13.8 points.
+The next three gains are 11.7, 7.0 and 0.8 points, and the last interval, $[-1.2, 2.7]$,
+includes zero. By the usual criterion, PSRO had converged. The independent check disagreed
+(Table~\ref{tab:check}). It found a response that wins 38.0\% against the equilibrium of this
+meta-game, 4.7 points $[3.7, 5.6]$ above the fair share. We therefore continued the same run
+with the same settings and seeds. Iteration 5 confirms the check: starting, like iteration 4,
+from PSRO-3 against a similar mixture, its search finds a response that gains 5.7 points
+$[3.6, 7.9]$. One run of the oracle had missed what the next run found. The following gains
+are 2.6, 0.2 and 2.8 points. After eight iterations, the equilibrium mixes PSRO-7 (47\%),
+PSRO-3 (36\%) and PSRO-8 (17\%). The check now finds a response that wins 34.1\%, 0.8 points
+$[-0.2, 1.7]$ above the fair share and no better than PSRO-8, an equilibrium strategy. We call
+this mixture \eqthree{} and use it as the three-player equilibrium in the rest of the paper.
+
+$\alpha$-Rank does not settle on any single strategy. It spreads its mass over PSRO-4 (0.44),
+PSRO-5 (0.27), PSRO-8 (0.14) and PSRO-7 (0.10). The bootstrap intervals of the first two
+span $[0, 1]$, and PSRO-4, ranked first in 66\% of resamples, has a pure regret of 5.9
+points. Once the strategy set contains several strong, similar responses, Nash equilibrium and
+$\alpha$-Rank disagree, and $\alpha$-Rank becomes unstable.
 
 \begin{table}[t]
 \centering
 \caption{PSRO iterations. Gain of each new response against the equilibrium of the
 meta-game before the step, in points above the fair share, with 95\% bootstrap intervals. At
-four players, the first run used 400 games per profile and was re-run with 1000
-(Section~\ref{sec:res-psro4}).}
+three players, the run was first stopped after iteration 4 and continued after the
+independent check (Table~\ref{tab:check}). At four players, the first run used 400 games per
+profile and was re-run with 1000 (Section~\ref{sec:res-psro4}).}
 \label{tab:psro}
 \small
 \input{tables/psro}
 \end{table}
+
+\begin{table}[t]
+\centering
+\caption{Independent exploitability checks. A new cross-entropy search, with its own seed,
+tunes a best response to the final equilibrium of each PSRO run. The response and the
+equilibrium strategies then play the same $10^4$ games against the equilibrium mixture.
+Points above the fair share, and paired differences to the strategy with the largest
+equilibrium weight, with 95\% intervals.}
+\label{tab:check}
+\small
+\input{tables/check}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/psro}
+\caption{Gain of each PSRO response against the equilibrium of the meta-game before its
+step, and of the response found by the independent check against the final equilibrium
+(95\% intervals). Four players: the run with 1000 games per profile.}
+\label{fig:psro}
+\end{figure}
 
 Table~\ref{tab:eval3} evaluates the responses on 4500 new games against three pools. Every
 PSRO strategy beats Builder against every pool. The margins are 3.3 to 9.7 points against
@@ -142,27 +175,6 @@ evaluated on $10^4$ games, wins 24.8\% against a table of PSRO4P-2, the same as 
 ($+0.0$ points, $[-0.7, 0.7]$). Within our strategy space and the reach of our oracle,
 PSRO4P-2 is a symmetric equilibrium of four-player Monopoly, with an exploitability below one
 point.
-
-\begin{table}[t]
-\centering
-\caption{Independent exploitability checks. A new cross-entropy search, with its own seed,
-tunes a best response to the final equilibrium of each PSRO run. The response and the
-equilibrium strategies then play the same $10^4$ games against the equilibrium mixture.
-Points above the fair share, and paired differences to the strategy with the largest
-equilibrium weight, with 95\% intervals.}
-\label{tab:check}
-\small
-\input{tables/check}
-\end{table}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figures/psro}
-\caption{Gain of each PSRO response against the equilibrium of the meta-game before its
-step, and of the response found by the independent check against the final equilibrium
-(95\% intervals). Four players: the run with 1000 games per profile.}
-\label{fig:psro}
-\end{figure}
 
 The four-player equilibrium strategy looks like Builder (Table~\ref{tab:params-learned}). It
 values properties above their list price ($\beta = 1.10$), keeps little cash ($R = 33$), and
