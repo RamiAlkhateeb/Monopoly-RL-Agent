@@ -11,16 +11,19 @@ B. Game statistics (how properties are acquired, auction prices, sets, rent,
    bankruptcy) of the same games at 3 and 4 players, for the focal strategy and for
    its opponents; also 3 players against the 3-player equilibrium without trading
    (same seeds as with trading).
+T. Transfer: every PSRO response of both runs (and Builder, Aggressive) at its own and
+   at the other table size, against that size's equilibrium.
 C. Parameter swaps: the main 3-player equilibrium strategy with one parameter at a
    time taken from the main 4-player one (and with the pair cash_reserve, base_value
    that decides every purchase and bid), and the reverse, each in both home settings
    (3 players against the 3-player equilibrium, 4 against the 4-player one).
 
-    python experiments/mechanism.py            # full run (about 30 minutes on 4 cores)
+    python experiments/mechanism.py            # full run (about 45 minutes on 4 cores)
     python experiments/mechanism.py --quick    # small smoke run
     python experiments/mechanism.py --reuse    # keep finished stages in --out
 
-Needs results/phase3 and a 4-player PSRO run (--psro4p, default results/phase3_4p_1000).
+Needs a 3-player PSRO run (--phase3, default results/phase3_more: phase 3 continued to 8
+iterations) and a 4-player one (--psro4p, default results/phase3_4p_1000).
 Writes to --out (default results/mechanism).
 """
 from __future__ import annotations
@@ -44,8 +47,8 @@ from monopoly_sim.stats import holm, paired_comparison  # noqa: E402
 from phase2 import git_commit, params_dict  # noqa: E402
 from phase3 import load_json, save_json  # noqa: E402
 
-FULL = dict(sizes=[2, 3, 4, 5], games=3000, swap_games=4500)
-QUICK = dict(sizes=[2, 3, 4], games=12, swap_games=12)
+FULL = dict(sizes=[2, 3, 4, 5], games=3000, swap_games=4500, transfer_games=4500)
+QUICK = dict(sizes=[2, 3, 4], games=12, swap_games=12, transfer_games=12)
 POPS = ("eq3", "eq4")
 
 
@@ -110,7 +113,7 @@ def fmt(v, digits=2) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="results/mechanism")
-    ap.add_argument("--phase3", default="results/phase3")
+    ap.add_argument("--phase3", default="results/phase3_more")
     ap.add_argument("--psro4p", default="results/phase3_4p_1000")
     ap.add_argument("--workers", type=int, default=0, help="processes (0 = one per CPU)")
     ap.add_argument("--seed", type=int, default=5050)
@@ -157,6 +160,29 @@ def main() -> None:
         factorial["eq3-3-notrade"] = cell_summary(ev, 3)
         save_json(out("factorial.json"), factorial)
         timings["factorial"] = time.time() - t0
+
+    # ------------------------------------------------------------------ T
+    responses3 = [s["response_name"] for s in load_json(os.path.join(args.phase3, "psro.json"))]
+    responses4 = [s["response_name"] for s in load_json(os.path.join(args.psro4p, "psro.json"))]
+    movers = {n: strategies3[n] for n in responses3}
+    movers.update({n: strategies4[n] for n in responses4})
+    movers["Builder"], movers["Aggressive"] = "Builder", "Aggressive"
+    if have("transfer.json"):
+        transfer = load_json(out("transfer.json"))
+    else:
+        t0 = time.time()
+        transfer = {}
+        for k, (pop, n_players) in enumerate((("eq3", 3), ("eq4", 4))):
+            strats, mix, _ = pops[pop]
+            log(f"[T] transfer, {n_players} players against {pop}: {len(movers)} candidates")
+            ev = evaluate(movers, {n: strats[n] for n in mix}, list(mix.values()), n_players,
+                          cfg["transfer_games"], rules, seed=args.seed + 200 + k, workers=workers)
+            transfer[f"{pop}-{n_players}"] = {
+                "games": ev.games, "num_players": n_players,
+                "candidates": {n: {"win_rate": ev.win_rate(n), "ci": list(ev.interval(n)),
+                                   "norm": n_players * ev.win_rate(n)} for n in movers}}
+        save_json(out("transfer.json"), transfer)
+        timings["transfer"] = time.time() - t0
 
     # ------------------------------------------------------------------ C
     A, B = strategies3[main3], strategies4[main4]
@@ -224,6 +250,18 @@ def main() -> None:
                 cells.append(f"{c['norm']:.2f} [{c['norm_ci'][0]:.2f}, {c['norm_ci'][1]:.2f}]")
             L.append(f"| {name} | " + " | ".join(cells) + " |")
         L.append("")
+
+    L += ["## T. Transfer between table sizes", "",
+          f"Normalised win share (1.00 = fair share) against the equilibrium of each table size; "
+          f"{cfg['transfer_games']} games per cell, the same games for every candidate.", "",
+          "| Strategy | 3 players vs eq3 | 4 players vs eq4 |", "|---|---|---|"]
+    for name in movers:
+        cells = []
+        for key in ("eq3-3", "eq4-4"):
+            c, m = transfer[key]["candidates"][name], transfer[key]["num_players"]
+            cells.append(f"{c['norm']:.2f} [{m * c['ci'][0]:.2f}, {m * c['ci'][1]:.2f}]")
+        L.append(f"| {name} | " + " | ".join(cells) + " |")
+    L.append("")
 
     stat_cols = [("norm", "Norm. share", 2), ("acquired", "Properties acquired", 1),
                  ("decline_rate", "Declined at list price", 2), ("auction_share", "Share via auction", 2),
