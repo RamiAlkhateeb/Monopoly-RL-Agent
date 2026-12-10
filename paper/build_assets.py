@@ -241,16 +241,22 @@ def table_params(run4="phase3_4p_1000"):
     write("params.tex", L)
 
 
-def table_transfer(run4="phase3_4p_1000"):
-    t = load(run4, "transfer.json")
+def table_transfer():
+    t = load("mechanism", "transfer.json")
     if t is None:
         return print("skip transfer")
+    a3, a4 = t["eq3-3"]["candidates"], t["eq4-4"]["candidates"]
     L = [r"\begin{tabular}{@{}lcccc@{}}", r"\toprule",
-         r"& \multicolumn{2}{c}{3 players vs 3-player eq.} & \multicolumn{2}{c}{4 players vs 4-player eq.} \\",
+         r"& \multicolumn{2}{c}{3 players vs \eqthree} & \multicolumn{2}{c}{4 players vs \eqfour} \\",
          r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}",
          r"Strategy & Win \% & Norm.\ share & Win \% & Norm.\ share \\", r"\midrule"]
-    for n in t["3p"]["candidates"]:
-        a, b = t["3p"]["candidates"][n], t["4p"]["candidates"][n]
+    previous = None
+    for n in a3:
+        group = "4p" if n.startswith("PSRO4P") else ("3p" if n.startswith("PSRO") else "other")
+        if previous is not None and group != previous:
+            L.append(r"\midrule")
+        previous = group
+        a, b = a3[n], a4[n]
         L.append(f"{tex_name(n)} & {pct(a['win_rate'])} {ci(*a['ci'])} & {3 * a['win_rate']:.2f} & "
                  f"{pct(b['win_rate'])} {ci(*b['ci'])} & {4 * b['win_rate']:.2f} \\\\")
     L += [r"\bottomrule", r"\end{tabular}"]
@@ -258,35 +264,32 @@ def table_transfer(run4="phase3_4p_1000"):
 
 
 MECH_COLS = [("acquired", "Props.", 1), ("decline_rate", "Declined", 2), ("auction_share", "Via auction", 2),
-             ("auction_price_ratio", "Auction price", 2), ("trades", "Trades", 1), ("p_set", "P(set)", 2),
-             ("houses_built", "Houses", 1), ("p_bankrupt", "P(bankrupt)", 2)]
+             ("auction_price_ratio", "Auction price", 2), ("trade_cash", "Trade cash", 0), ("p_set", "P(set)", 2),
+             ("rent_received", "Rent in", 0), ("rent_paid", "Rent out", 0), ("p_bankrupt", "P(bankr.)", 2)]
 
 
 def table_mechanism():
     f = load("mechanism", "factorial.json")
-    if f is None:
-        return print("skip mechanism")
     cfg = load("mechanism", "config.json")
-    eq3, eq4 = cfg["equilibria"]["eq3"], cfg["equilibria"]["eq4"]
-    focal = list(f["eq3-3"]["candidates"])
-    L = [r"\begin{tabular}{@{}ll" + "c" * (len(MECH_COLS) + 1) + r"@{}}", r"\toprule",
-         "Setting & Strategy & Norm.\\ share & " + " & ".join(c[1] for c in MECH_COLS) + r" \\", r"\midrule"]
-    cells = [("eq3-3", r"3p vs \eqthree"), ("eq4-4", r"4p vs \eqfour"), ("eq3-4", r"4p vs \eqthree"),
-             ("eq4-3", r"3p vs \eqfour")]
+    if f is None or cfg is None:
+        return print("skip mechanism")
+    m3, m4 = cfg["main"]["eq3"][0], cfg["main"]["eq4"][0]
+    L = [r"\begin{tabular}{@{}ll" + "r" * (len(MECH_COLS) + 1) + r"@{}}", r"\toprule",
+         "Setting & Seat & Norm.\\ share & " + " & ".join(c[1] for c in MECH_COLS) + r" \\", r"\midrule"]
+    cells = [("eq3-3", r"3p vs \eqthree"), ("eq3-4", r"4p vs \eqthree"), ("eq4-3", r"3p vs \eqfour"),
+             ("eq4-4", r"4p vs \eqfour"), ("eq3-3-notrade", r"3p vs \eqthree, no trading")]
     for k, (key, label) in enumerate(cells):
         if key not in f:
             continue
         cand = f[key]["candidates"]
-        for j, n in enumerate(focal):
-            row = cand[n]
-            vals = [f"{row['norm']:.2f}"]
+        rows = [(m3, cand[m3]["norm"], cand[m3]["seat"]), (m4, cand[m4]["norm"], cand[m4]["seat"]),
+                (r"\emph{opponents}", None, cand[m3]["opponents"])]
+        for j, (name, norm, st) in enumerate(rows):
+            vals = ["--" if norm is None else f"{norm:.2f}"]
             for col, _, d in MECH_COLS:
-                v = row["seat"][col]
-                vals.append("--" if v is None else f"{v:.{d}f}")
-            L.append((label if j == 0 else "") + f" & {tex_name(n)} & " + " & ".join(vals) + r" \\")
-        opp = cand[focal[0]]["opponents"]
-        vals = ["--"] + ["--" if opp[c] is None else f"{opp[c]:.{d}f}" for c, _, d in MECH_COLS]
-        L.append(r" & \emph{opponents} & " + " & ".join(vals) + r" \\")
+                v = st[col]
+                vals.append("--" if v is None else minus(f"{v:.{d}f}"))
+            L.append((label if j == 0 else "") + f" & {tex_name(name)} & " + " & ".join(vals) + r" \\")
         if k < len(cells) - 1:
             L.append(r"\midrule")
     L += [r"\bottomrule", r"\end{tabular}"]
@@ -405,28 +408,35 @@ def figure_factorial():
         return print("skip fig_factorial")
     plt = setup_mpl()
     sizes = cfg["settings"]["sizes"]
-    m3, m4 = cfg["main"]["eq3"][0], cfg["main"]["eq4"][0]
-    shown = [m3, m4, "Builder"]
+    eq3 = cfg["equilibria"]["eq3"]
+    m4 = cfg["main"]["eq4"][0]
+
+    def series(pop, names):
+        """Normalised share of a player who draws its strategy from ``names`` (weights)."""
+        out = []
+        for n_players in sizes:
+            cand = f[f"{pop}-{n_players}"]["candidates"]
+            out.append([sum(w * cand[n][key] if key == "norm" else w * cand[n]["norm_ci"][key]
+                            for n, w in names.items()) for key in ("norm", 0, 1)])
+        return [r[0] for r in out], [r[1] for r in out], [r[2] for r in out]
+
+    shown = [("eq3 (mixture)", eq3), (m4 + " (eq4)", {m4: 1.0}),
+             ("Builder", {"Builder": 1.0})]
     fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.3), sharey=True)
-    for ax, pop, title in ((axes[0], "eq3", "Opponents from the 3-player equilibrium"),
-                           (axes[1], "eq4", "Opponents from the 4-player equilibrium")):
+    for ax, pop, title in ((axes[0], "eq3", "Opponents drawn from eq3"),
+                           (axes[1], "eq4", "Opponents drawn from eq4")):
         ax.axhline(1, color="#999999", lw=0.8, ls="--", zorder=0)
-        for k, n in enumerate(shown):
-            rows = [f[f"{pop}-{s}"]["candidates"][n] for s in sizes]
-            y = [r["norm"] for r in rows]
-            lo = [r["norm_ci"][0] for r in rows]
-            hi = [r["norm_ci"][1] for r in rows]
+        for k, (label, names) in enumerate(shown):
+            y, lo, hi = series(pop, names)
             ax.fill_between(sizes, lo, hi, color=SERIES[k], alpha=0.15, lw=0)
-            ax.plot(sizes, y, color=SERIES[k], marker="os^"[k], ms=4, lw=1.5, label=n)
-            ax.annotate(n, (sizes[-1], y[-1]), xytext=(4, 0), textcoords="offset points",
-                        va="center", fontsize=7, color="#191919")
+            ax.plot(sizes, y, color=SERIES[k], marker="os^"[k], ms=4, lw=1.5, label=label)
         ax.set_title(title)
         ax.set_xticks(sizes)
         ax.set_xlabel("Players at the table")
-        ax.set_xlim(sizes[0] - 0.2, sizes[-1] + 0.9)
         ax.grid(axis="y")
     axes[0].set_ylabel("Win share × players (1 = fair)")
-    axes[1].legend(loc="upper right", frameon=False)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 1.08))
     fig.tight_layout()
     os.makedirs(FIG, exist_ok=True)
     fig.savefig(os.path.join(FIG, "factorial.pdf"), bbox_inches="tight")
