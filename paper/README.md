@@ -4,6 +4,11 @@ LaTeX source of the paper, in the style of Transactions on Machine Learning Rese
 (TMLR). `tmlr.sty` and `tmlr.bst` are the journal's style files (Apache License 2.0, see
 `TMLR-STYLE-LICENSE`).
 
+Built PDFs: [`main.pdf`](main.pdf) (anonymous submission) and
+[`main-preprint.pdf`](main-preprint.pdf) (with the author's name, the acknowledgements and the
+code link). For a double-blind submission, send an anonymised copy of the code as
+supplementary material: the repository itself names the author.
+
 The numbers in the tables and figures come from the result files in `results/`. To
 regenerate them, run this from the repository root:
 
