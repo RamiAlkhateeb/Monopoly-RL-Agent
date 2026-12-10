@@ -173,18 +173,17 @@ def table_check(run4="phase3_4p_1000"):
     c = load(run4, "check.json")
     if c is None:
         return print("skip check")
-    rows = [("3 players, after 4 iterations", 3, c["3p"]), ("4 players, after 4 iterations", 4, c["4p"])]
+    rows = [("3", "4", 3, c["3p"]), ("4", "4", 4, c["4p"])]
     c3 = load("phase3_more", "check.json")
     if c3 is not None:
-        k = len(load("phase3_more", "psro.json"))
-        rows.insert(1, (f"3 players, after {k} iterations", 3, c3))
-    L = [r"\begin{tabular}{@{}llccc@{}}", r"\toprule",
-         r"Run & Final equilibrium & Response win \% & $-$ fair share & $-$ main eq.\ strategy \\",
-         r"\midrule"]
-    for label, n, d in rows:
+        rows.insert(1, ("3", str(len(load("phase3_more", "psro.json"))), 3, c3))
+    L = [r"\begin{tabular}{@{}ccp{4.1cm}ccc@{}}", r"\toprule",
+         r"Players & Iterations & Equilibrium checked & Response win \% & $-$ fair share & "
+         r"$-$ main eq.\ strategy \\", r"\midrule"]
+    for n_txt, it, n, d in rows:
         r = d["evaluation"]["candidates"]["Response"]
         fair = 1 / n
-        L.append(f"{label} & {mixture_text(d['mixture'])} & {pct(r['win_rate'])} {ci(*r['ci'])} & "
+        L.append(f"{n_txt} & {it} & {mixture_text(d['mixture'])} & {pct(r['win_rate'])} & "
                  f"{signed(r['win_rate'] - fair)} {ci(r['ci'][0] - fair, r['ci'][1] - fair, signed=True)} & "
                  f"{signed(r['diff'])} {ci(*r['diff_ci'], signed=True)} \\\\")
     L += [r"\bottomrule", r"\end{tabular}"]
@@ -224,6 +223,11 @@ def table_params(run4="phase3_4p_1000"):
         rows.append((s["response_name"], s["response"]))
     L = [r"\begin{tabular}{@{}l" + "r" * len(PARAMS) + r"@{}}", r"\toprule",
          "Strategy & " + " & ".join(SYMBOL[p] for p in PARAMS) + r" \\", r"\midrule"]
+    final = set()
+    for path in ((RUN3, "check.json"), (run4, "check.json")):
+        c = load(*path)
+        if c is not None:
+            final |= set(c["mixture"] if "mixture" in c else c["4p"]["mixture"])
     previous = None
     for name, d in rows:
         group = "4p" if name.startswith("PSRO4P") else "3p"
@@ -231,7 +235,8 @@ def table_params(run4="phase3_4p_1000"):
             L.append(r"\midrule")
         previous = group
         vals = [f"{d[p]:.0f}" if p in ("cash_reserve", "build_reserve") else f"{d[p]:.2f}" for p in PARAMS]
-        L.append(f"{tex_name(name)} & " + " & ".join(vals) + r" \\")
+        label = rf"\textbf{{{tex_name(name)}}}" if name in final else tex_name(name)
+        L.append(f"{label} & " + " & ".join(vals) + r" \\")
     L += [r"\bottomrule", r"\end{tabular}"]
     write("params.tex", L)
 

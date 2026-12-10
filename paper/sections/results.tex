@@ -51,8 +51,11 @@ from PSRO-3 against a similar mixture, its search finds a response that gains 5.
 $[3.6, 7.9]$. One run of the oracle had missed what the next run found. The following gains
 are 2.6, 0.2 and 2.8 points. After eight iterations, the equilibrium mixes PSRO-7 (47\%),
 PSRO-3 (36\%) and PSRO-8 (17\%). The check now finds a response that wins 34.1\%, 0.8 points
-$[-0.2, 1.7]$ above the fair share and no better than PSRO-8, an equilibrium strategy. We call
-this mixture \eqthree{} and use it as the three-player equilibrium in the rest of the paper.
+$[-0.2, 1.7]$ above the fair share. That is no better than PSRO-8, one of the equilibrium
+strategies, which wins 34.3\% in the same games, while PSRO-7 and PSRO-3 win 32.3\%. Such
+differences of two points between the strategies of one equilibrium measure the error left in
+the meta-game's payoffs at 900 games per profile. We call this mixture \eqthree{} and use it
+as the three-player equilibrium in the rest of the paper.
 
 $\alpha$-Rank does not settle on any single strategy. It spreads its mass over PSRO-4 (0.44),
 PSRO-5 (0.27), PSRO-8 (0.14) and PSRO-7 (0.10). The bootstrap intervals of the first two
@@ -93,13 +96,16 @@ step, and of the response found by the independent check against the final equil
 \label{fig:psro}
 \end{figure}
 
-Table~\ref{tab:eval3} evaluates the responses on 4500 new games against three pools. Every
-PSRO strategy beats Builder against every pool. The margins are 3.3 to 9.7 points against
-the core pool, 8.3 to 19.5 points against the held-out pool, and 8.7 to 11.3 points against
-the final equilibrium. Unlike the Tuned strategy of Section~\ref{sec:res-presets}, the
-equilibrium responses generalise to opponents they never met. A \emph{Robust} response,
-tuned against a training pool of half presets and half random strategies, does about as
-well (70.9\% against the held-out pool).
+Table~\ref{tab:eval3} evaluates the responses on 4500 new games against three pools. Against
+\eqthree{} and against the held-out pool, every PSRO response beats Builder, by 3.5 to 12.3
+and by 8.3 to 19.5 points. Unlike the Tuned strategy of Section~\ref{sec:res-presets}, the
+responses generalise to opponents they never met. Against the core presets, the picture
+splits. The first four responses beat Builder by 3.3 to 9.7 points, while the last four,
+tuned against strong opponents only, tie it or trail it by up to 5.9 points. The equilibrium
+strategies are not the best strategies against weak opponents: PSRO-8 wins 34.1\% against
+\eqthree{}, the most of any strategy, and 38.8\% against the presets, less than Builder. A
+\emph{Robust} response, tuned against a training pool of half presets and half random
+strategies, is good against all three pools (51.0\%, 70.9\% and 32.2\%).
 
 \begin{table}[t]
 \centering
@@ -112,18 +118,20 @@ share is 33.3\%.}
 \input{tables/eval3}
 \end{table}
 
-The responses share a style (Table~\ref{tab:params-learned}). Their base value is below one
-($\beta = 0.85$--$0.95$), so they decline to buy a property at the list price unless it
-advances one of their sets. They put almost no value on blocking ($\kappa \le 0.10$). They
-demand larger margins in trades ($\mu = 0.35$--$0.43$) than any preset. Later responses keep
-much more cash ($R$ rising from 33 to 517). Properties they decline go to auction, where
-they bid up to their own lower valuation. Section~\ref{sec:res-mechanism} tests whether this
-explains their behaviour at other table sizes.
+The responses share a style, and PSRO pushes it further over the iterations
+(Table~\ref{tab:params-learned}). Their base value is below one ($\beta = 0.71$--$0.95$), so
+they decline to buy a property at its list price unless it advances one of their sets. They
+put almost no value on blocking ($\kappa \le 0.13$) and demand larger trade margins
+($\mu = 0.35$--$0.54$) than any preset. Their cash reserve grows from 33 to between 448 and
+663 in the last six responses. Properties they decline go to auction, where they bid up to
+their own, lower valuation. Section~\ref{sec:res-mechanism} tests whether this style explains
+their behaviour at other table sizes.
 
 \begin{table}[t]
 \centering
-\caption{Parameters of Builder, the PSRO responses and the Robust response. 4P-$k$ is the
-response of iteration $k$ of the four-player run with 1000 games per profile.}
+\caption{Parameters of Builder, the PSRO responses and the Robust response. PSRO4P-$k$ is the
+response of iteration $k$ of the four-player run with 1000 games per profile. Bold: the
+strategies of the final equilibria, \eqthree{} and \eqfour{}.}
 \label{tab:params-learned}
 \small
 \input{tables/params}
@@ -179,7 +187,7 @@ point.
 The four-player equilibrium strategy looks like Builder (Table~\ref{tab:params-learned}). It
 values properties above their list price ($\beta = 1.10$), keeps little cash ($R = 33$), and
 accepts trades at a margin of 0.20. Against a table of PSRO4P-2, it and Builder are tied
-(26.4\% and 25.7\%, difference $+0.7$ points $[-0.4, 1.7]$; Table~\ref{tab:eval4}). Unlike
+(26.4\% and 25.7\%, difference $+0.7$ points $[-0.4, 1.7]$; Table~\ref{tab:eval4}). As
 at three players, the equilibrium strategy is not the best choice against weaker opponents.
 Against the core pool, Tuned is best (39.5\%) and PSRO4P-2 is 2.5 points behind Builder.
 Against the held-out pool, the three-player Robust strategy is best (60.0\%), 15.3 points
