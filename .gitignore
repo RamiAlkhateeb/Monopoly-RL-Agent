@@ -16,6 +16,7 @@ results/*
 !results/phase3_4p/
 !results/phase3_4p_1000/
 !results/mechanism/
+!results/phase3_more/
 results/*/base_metagame.json.gz
 paper/*.aux
 paper/*.log
