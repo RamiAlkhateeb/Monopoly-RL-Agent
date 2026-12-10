@@ -1,8 +1,9 @@
 # Multiplayer Monopoly simulator for decision-making research
 
 A Monopoly-style simulator for studying decision making in a multiplayer, stochastic,
-general-sum game. It is the code base for a paper in preparation, which builds on the
-author's master's thesis work at HIAST.
+general-sum game, and the code and data of the paper *Equilibrium Strategies for Monopoly
+Depend on the Number of Players: An Empirical Game-Theoretic Study* (in [`paper/`](paper/)).
+The work builds on the author's master's thesis at HIAST.
 
 Written from scratch in plain Python (standard library only).
 
@@ -11,15 +12,22 @@ Written from scratch in plain Python (standard library only).
   - the rules engine, the agent interface and a parametric strategy family;
   - a reproducible evaluation protocol;
   - an empirical game-theoretic analysis of the strategy space;
-  - tuned best responses, including PSRO (iterated best responses to the equilibrium).
-- Results:
-  - [`results/phase2/report.md`](results/phase2/report.md): meta-game of the hand-designed
+  - tuned best responses, PSRO (iterated best responses to the equilibrium) and an
+    independent exploitability check.
+- Results (each folder holds a `report.md`, the settings, the seeds and the raw data):
+  - [`results/phase2/`](results/phase2/report.md): meta-game of the hand-designed
     strategies, one tuned best response, held-out evaluation;
-  - [`results/phase3/report.md`](results/phase3/report.md): PSRO, a robust best response,
-    and robustness checks (4 players, no trading, first-bankruptcy endings);
-  - [`results/phase3_4p/report.md`](results/phase3_4p/report.md): PSRO run separately for
-    4-player tables, and transfer of strategies between 3- and 4-player tables.
-- Next: writing the paper; learning agents.
+  - [`results/phase3/`](results/phase3/report.md): PSRO at 3 players (4 iterations), a
+    robust best response, and rule variants (4 players, no trading, first-bankruptcy endings);
+  - [`results/phase3_4p/`](results/phase3_4p/report.md): PSRO at 4 players with 400 games
+    per profile (superseded: too few games);
+  - [`results/phase3_4p_1000/`](results/phase3_4p_1000/report.md): PSRO at 4 players with
+    1000 games per profile, transfer between table sizes, independent exploitability checks;
+  - [`results/phase3_more/`](results/phase3_more/report.md): the 3-player PSRO run continued to
+    8 iterations after the check found the 4-iteration equilibrium exploitable;
+  - [`results/mechanism/`](results/mechanism/report.md): why the 3-player equilibrium fails at
+    4-player tables (table size × opponents, game statistics, parameter swaps).
+- Next: learning agents (neural policies) against the equilibria found here.
 
 ## Layout
 
@@ -40,7 +48,10 @@ Written from scratch in plain Python (standard library only).
 | `monopoly_sim/psro.py` | PSRO: iterated best responses to the equilibrium of a growing meta-game. |
 | `experiments/phase2.py` | The phase-2 experiment; writes `results/phase2/`. |
 | `experiments/phase3.py` | The phase-3 experiment (needs `results/phase2/`); writes `results/phase3/`. |
-| `experiments/phase3_4p.py` | PSRO for 4-player tables (needs `results/phase3/`); writes `results/phase3_4p/`. |
+| `experiments/phase3_4p.py` | PSRO for 4-player tables (needs `results/phase3/`); writes `results/phase3_4p/` (or `--out`). |
+| `experiments/phase3_more.py` | Continues the 3-player PSRO run of phase 3; writes `results/phase3_more/`. |
+| `experiments/mechanism.py` | The mechanism experiment (needs the two runs above); writes `results/mechanism/`. |
+| `paper/` | The paper (LaTeX, TMLR style); `paper/build_assets.py` makes its tables and figures from `results/`. |
 | `tests/` | Unit tests for every rule, agent decision and analysis tool, plus invariant checks over many games. |
 
 ## Quick start
@@ -78,10 +89,24 @@ python experiments/phase3.py
 ```
 
 ```bash
-python experiments/phase3_4p.py
+python experiments/phase3_4p.py --games 1000 --out results/phase3_4p_1000
 ```
 
-On 4 cores: phase 2 takes about 20 minutes, phase 3 about 75 and the 4-player run about 65.
+```bash
+python experiments/phase3_more.py
+```
+
+```bash
+python experiments/mechanism.py
+```
+
+```bash
+python paper/build_assets.py
+```
+
+On 4 cores: phase 2 takes about 20 minutes, phase 3 about 75, the 4-player run about 3 hours,
+the continued 3-player run about 50 minutes and the mechanism experiment about 45. See
+[`paper/README.md`](paper/README.md) to build the paper.
 
 From Python:
 
