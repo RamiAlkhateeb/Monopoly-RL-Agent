@@ -16,11 +16,10 @@ Written from scratch in plain Python (standard library only).
   - [`results/phase2/report.md`](results/phase2/report.md): meta-game of the hand-designed
     strategies, one tuned best response, held-out evaluation;
   - [`results/phase3/report.md`](results/phase3/report.md): PSRO, a robust best response,
-    and robustness checks (4 players, no trading, first-bankruptcy endings).
-- Next:
-  - PSRO run separately for 4-player tables and without trading, since the 3-player
-    strategies do not carry over;
-  - learning agents.
+    and robustness checks (4 players, no trading, first-bankruptcy endings);
+  - [`results/phase3_4p/report.md`](results/phase3_4p/report.md): PSRO run separately for
+    4-player tables, and transfer of strategies between 3- and 4-player tables.
+- Next: writing the paper; learning agents.
 
 ## Layout
 
@@ -41,6 +40,7 @@ Written from scratch in plain Python (standard library only).
 | `monopoly_sim/psro.py` | PSRO: iterated best responses to the equilibrium of a growing meta-game. |
 | `experiments/phase2.py` | The phase-2 experiment; writes `results/phase2/`. |
 | `experiments/phase3.py` | The phase-3 experiment (needs `results/phase2/`); writes `results/phase3/`. |
+| `experiments/phase3_4p.py` | PSRO for 4-player tables (needs `results/phase3/`); writes `results/phase3_4p/`. |
 | `tests/` | Unit tests for every rule, agent decision and analysis tool, plus invariant checks over many games. |
 
 ## Quick start
@@ -77,7 +77,11 @@ python experiments/phase2.py
 python experiments/phase3.py
 ```
 
-Phase 2 takes about 20 minutes on 4 cores and phase 3 about 75.
+```bash
+python experiments/phase3_4p.py
+```
+
+On 4 cores: phase 2 takes about 20 minutes, phase 3 about 75 and the 4-player run about 65.
 
 From Python:
 
