@@ -1,0 +1,62 @@
+\documentclass[10pt]{article}
+% Anonymous submission by default. Build the de-anonymised preprint with
+%   pdflatex -jobname=main-preprint "\def\PREPRINT{}\input{main}"
+\ifdefined\PREPRINT
+  \usepackage[preprint]{tmlr}
+\else
+  \usepackage{tmlr}
+\fi
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{siunitx}
+\usepackage{hyperref}
+\usepackage{url}
+\sisetup{detect-all}
+
+\newcommand{\pts}{\,pts}
+\newcommand{\tbd}[1]{\textcolor{red}{[#1]}}
+\newcommand{\eqthree}{\textsc{eq3}}
+\newcommand{\eqfour}{\textsc{eq4}}
+
+\title{Equilibrium Strategies for Monopoly Depend on the Number of Players:\\An Empirical Game-Theoretic Study}
+
+\author{\name Rami Alkhateeb \email rami13alkhateeb@gmail.com \\
+      \addr Independent researcher}
+
+\def\month{MM}
+\def\year{YYYY}
+\def\openreview{\url{https://openreview.net/forum?id=XXXX}}
+
+\begin{document}
+
+\maketitle
+
+\input{sections/abstract}
+\input{sections/introduction}
+\input{sections/related}
+\input{sections/game}
+\input{sections/methods}
+\input{sections/results}
+\input{sections/discussion}
+
+\ifdefined\PREPRINT
+\subsubsection*{Acknowledgments}
+This work grew out of a master's thesis at the Higher Institute for Applied Sciences and
+Technology (HIAST), Damascus. The author thanks Dr.\ Mustafa Dakkak and Dr.\ Wassim Jundi
+for supervising the thesis.
+\fi
+
+\bibliography{references}
+\bibliographystyle{tmlr}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

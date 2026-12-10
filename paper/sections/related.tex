@@ -1,0 +1,46 @@
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Monopoly.}
+Early analyses modelled the movement of a single token as a Markov chain to find the most
+visited squares~\citep{ash1972monopoly}. \citet{bailis2014monopoly} cast the full game
+as a Markov decision process and trained a Q-learning agent against fixed opponents.
+\citet{bonjour2022monopoly} trained deep reinforcement-learning agents (PPO and double
+DQN), with a fixed policy for rare decisions. Their best agent won 91\% of four-player
+games against fixed-policy agents. \citet{kejriwal2021gnome} built a four-player Monopoly
+simulator for studying how agents cope with rule changes (``novelty''). These works
+evaluate a learner against a fixed set of opponents at one table size. We instead study
+populations of strategies and their equilibria, and how both change with the number of
+players.
+
+\paragraph{Multiplayer games.}
+Superhuman play in six-player no-limit poker~\citep{brown2019pluribus} and human-level play
+in Diplomacy~\citep{anthony2020diplomacy,bakhtin2022cicero} showed that methods built for
+two-player zero-sum games can work in multiplayer settings. \citet{brown2019pluribus} also
+note that with more than two players a Nash equilibrium loses its guarantee: an
+equilibrium strategy can lose against opponents playing a different equilibrium.
+Monte-Carlo tree search has been applied to Settlers of Catan~\citep{szita2010catan},
+another trading board game. Monopoly shares Catan's trading and adds auctions.
+
+\paragraph{Empirical game-theoretic analysis and PSRO.}
+EGTA estimates a normal-form meta-game over a set of strategies from
+simulations~\citep{wellman2006egta,wellman2024egtasurvey}. \citet{tuyls2020bounds} bound
+how sampling error in the estimated payoffs carries over to the equilibria of the
+meta-game. Choosing which strategies to add is the strategy-exploration
+problem~\citep{jordan2010exploration}. Double oracle~\citep{mcmahan2003double} and its
+generalisation PSRO~\citep{lanctot2017psro} add best responses to the current meta-game
+solution. Variants replace the Nash solver with $\alpha$-Rank~\citep{muller2020alphapsro}
+or correlated equilibria~\citep{marris2021jpsro}; \citet{bighashdel2024psrosurvey} survey
+the family. The number of profiles of a symmetric $N$-player game grows quickly with $N$,
+and reductions such as deviation-preserving reduction~\citep{wiedenbeck2012dpr} trade
+accuracy for fewer simulations. We simulate every profile, which is affordable at three
+and four players. Our best-response oracle is a cross-entropy
+search~\citep{rubinstein1999cem,deboer2005cem} over a low-dimensional strategy space rather
+than reinforcement learning.
+
+\paragraph{Evaluation.}
+$\alpha$-Rank~\citep{omidshafiei2019alpharank} ranks strategies by the stationary
+distribution of an evolutionary process. Nash averaging~\citep{balduzzi2018reevaluating}
+makes evaluation invariant to redundant opponents. Both respond to the observation that
+the ranking of agents depends on whom they are evaluated against. We measure this
+dependence directly with several opponent pools, one of them held out.

@@ -1,0 +1,67 @@
+\section{Introduction}
+\label{sec:intro}
+
+Monopoly is a stochastic, general-sum board game for two to eight players. It combines
+long-horizon planning with three kinds of strategic interaction: who buys which property,
+auctions for properties nobody buys at the list price, and bilateral trades of properties
+and cash. Its rules are simple enough to simulate millions of games on a laptop, yet its
+equilibria are unknown. That makes it a natural testbed for multiplayer learning and
+evaluation, between small matrix games and large games like poker and
+Diplomacy~\citep{brown2019pluribus,bakhtin2022cicero}.
+
+Work on Monopoly agents has mostly framed the game as a single-agent decision problem.
+A learner plays against a fixed set of hand-written opponents and reports its win
+rate~\citep{bailis2014monopoly,bonjour2022monopoly}. In a multiplayer general-sum game, a
+win rate against a fixed population says little about play against other
+populations~\citep{balduzzi2018reevaluating}. Rankings of strategies can reverse when the
+opponents change, and a strategy tuned to one population can be exploited by another.
+Empirical game-theoretic analysis (EGTA)~\citep{wellman2006egta,wellman2024egtasurvey}
+and policy-space response oracles (PSRO)~\citep{lanctot2017psro} address this by building
+a meta-game over a set of strategies from simulations, solving it, and growing the
+strategy set with best responses to the current solution.
+
+We apply this toolkit to Monopoly and ask how much the answer depends on the number of
+players. Table size changes how many rivals compete for each colour group, how many
+bidders join each auction, and how much rent a player pays per lap. If
+equilibrium strategies depend on the number of players, a single ``good Monopoly
+strategy'' does not exist. Agents would then need to be trained and evaluated per table
+size.
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item \textbf{An open, reproducible testbed.} We provide a Monopoly simulator written from
+  scratch with the standard board, cards, jail, mortgages, auctions, building, and
+  trading. It comes with a seven-parameter strategy space that covers buying, bidding,
+  building, trading, and jail decisions. It also includes an evaluation protocol with common
+  random numbers, paired tests, Holm correction, and a held-out opponent pool
+  (Sections~\ref{sec:game}--\ref{sec:methods}). Every number in this paper is regenerated
+  by one script per experiment.
+
+  \item \textbf{Rankings depend on the opponent population.} In a meta-game of hand-designed
+  strategies for three players, one strategy (\emph{Builder}) is both the
+  $\alpha$-Rank winner and an approximate Nash equilibrium. Yet strategies tied with it
+  against one pool differ by up to 8.2 points against another
+  (Section~\ref{sec:res-presets}).
+
+  \item \textbf{PSRO at three players.} Four PSRO iterations with cross-entropy best
+  responses cut the exploitability found by a new response from 13.8 to 0.8 points
+  (95\% CI $[-1.2, 2.7]$). The resulting strategies beat Builder against every opponent pool
+  we tried, including a held-out pool never used in training, by 3 to 20 points
+  (Section~\ref{sec:res-psro3}).
+
+  \item \textbf{Equilibria do not transfer between table sizes.} At four-player tables, the
+  three-player PSRO strategies win about half of their fair share against the four-player
+  equilibrium. The transfer is asymmetric: four-player strategies keep most of their
+  strength at three-player tables (Section~\ref{sec:res-transfer}).
+
+  \item \textbf{Why.} A factorial experiment separates table size from opponent population.
+  Game statistics and parameter swaps then trace the failure to how the three-player
+  strategies acquire properties: \tbd{mechanism summary}
+  (Section~\ref{sec:res-mechanism}).
+
+  \item \textbf{Methodological lessons for many-player EGTA.} Payoff noise grows relative
+  to effect sizes as tables grow. At four players, 400 games per profile were not enough
+  for PSRO to detect improvements of about 2 points. We report this failure, the re-run at
+  1000 games per profile, and an independent high-precision exploitability check
+  (Section~\ref{sec:res-psro4}).
+\end{itemize}

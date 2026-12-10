@@ -9,7 +9,8 @@ A. Table size x opponents: the strategies of both equilibria (and Builder) again
    players. Payoff: win share times the number of players (1 = a fair share).
 B. Game statistics (how properties are acquired, auction prices, sets, rent,
    bankruptcy) of the same games at 3 and 4 players, for the focal strategy and for
-   its opponents.
+   its opponents; also 3 players against the 3-player equilibrium without trading
+   (same seeds as with trading).
 C. Parameter swaps: the main 3-player equilibrium strategy with one parameter at a
    time taken from the main 4-player one (and with the pair cash_reserve, base_value
    that decides every purchase and bid), and the reverse, each in both home settings
@@ -149,6 +150,11 @@ def main() -> None:
                 ev = evaluate(focal, pool, list(mix.values()), n_players, cfg["games"], rules,
                               seed=args.seed + 10 * pi + n_players, workers=workers, keep_outcomes=True)
                 factorial[f"{pop}-{n_players}"] = cell_summary(ev, n_players)
+        # The home setting of the 3-player strategies again, without trading.
+        log("[A] 3 players against eq3, no trading")
+        ev = evaluate(focal, {n: strategies3[n] for n in mix3}, list(mix3.values()), 3, cfg["games"],
+                      Rules(trading=False), seed=args.seed + 3, workers=workers, keep_outcomes=True)
+        factorial["eq3-3-notrade"] = cell_summary(ev, 3)
         save_json(out("factorial.json"), factorial)
         timings["factorial"] = time.time() - t0
 
@@ -207,6 +213,17 @@ def main() -> None:
                 cells.append(f"{c['norm']:.2f} [{c['norm_ci'][0]:.2f}, {c['norm_ci'][1]:.2f}]")
             L.append(f"| {name} | " + " | ".join(cells) + " |")
         L.append("")
+    if "eq3-3-notrade" in factorial:
+        L += ["### Without trading: 3 players, opponents from eq3", "",
+              "Same seeds, seats and opponents as the 3-player cell above, with trading switched off.", "",
+              "| Strategy | With trading | Without trading |", "|---|---|---|"]
+        for name in focal:
+            cells = []
+            for key in ("eq3-3", "eq3-3-notrade"):
+                c = factorial[key]["candidates"][name]
+                cells.append(f"{c['norm']:.2f} [{c['norm_ci'][0]:.2f}, {c['norm_ci'][1]:.2f}]")
+            L.append(f"| {name} | " + " | ".join(cells) + " |")
+        L.append("")
 
     stat_cols = [("norm", "Norm. share", 2), ("acquired", "Properties acquired", 1),
                  ("decline_rate", "Declined at list price", 2), ("auction_share", "Share via auction", 2),
@@ -221,7 +238,8 @@ def main() -> None:
           "total paid at auctions / total list price of those properties.", ""]
     for key, title in (("eq3-3", "3 players against eq3 (home of the 3-player strategies)"),
                        ("eq4-4", "4 players against eq4 (home of the 4-player strategies)"),
-                       ("eq3-4", "4 players against eq3"), ("eq4-3", "3 players against eq4")):
+                       ("eq3-4", "4 players against eq3"), ("eq4-3", "3 players against eq4"),
+                       ("eq3-3-notrade", "3 players against eq3, no trading")):
         if key not in factorial:
             continue
         cell = factorial[key]["candidates"]

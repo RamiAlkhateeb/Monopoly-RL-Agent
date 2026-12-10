@@ -1,0 +1,135 @@
+\section{Experiments}
+\label{sec:results}
+
+All experiments use the standard rules of Section~\ref{sec:game} unless stated otherwise.
+Settings, seeds and run times are in Appendix~\ref{app:settings}.
+
+\subsection{Hand-designed strategies at three players}
+\label{sec:res-presets}
+
+We first build the meta-game of the six presets, the two baselines and the Random agent at
+three players. That is 165 profiles with 900 games each. Table~\ref{tab:presets} summarises
+it. Builder, which buys at the list price and builds as soon as it can, has the highest
+fitness against the uniform mixture (50.1\%). It holds all the $\alpha$-Rank mass for every
+$\alpha \ge 5$ (90\% at $\alpha=1$), and a population playing only Builder can be exploited
+by just 1.1 points. Replicator dynamics from the uniform mixture and from nine random
+starts all reach the same equilibrium: Builder 92\%, Balanced 8\%. For hand-designed
+strategies at three players, the methods agree.
+
+\begin{table}[t]
+\centering
+\caption{Meta-game of the hand-designed strategies at three players (165 profiles, 900 games
+each). Fitness against the uniform mixture with 95\% bootstrap intervals, $\alpha$-Rank mass
+($\alpha = 50$), and the gain of the best deviation from a population playing only that
+strategy. A fair share is 33.3\%.}
+\label{tab:presets}
+\small
+\input{tables/presets}
+\end{table}
+
+Agreement inside one meta-game does not mean agreement across opponent pools. We tuned a
+best response to the core pool with the cross-entropy search (30 generations from the centre
+of the parameter box) and evaluated it on 4500 new games per pool. Against the core pool,
+this \emph{Tuned} strategy ties Builder (43.8\% vs 44.4\%; difference $-0.6$ points,
+$[-2.3, 1.1]$, $p=0.47$). Against the held-out pool, Builder is 6.5 points better
+($[4.8, 8.2]$), and Tuned ranks seventh of nine. Aggressive shows the opposite pattern. It
+is 6.5 points behind Builder against the core pool but the best of all strategies against
+the held-out pool (61.2\%). A win rate against one pool is a poor guide to a strategy's
+strength against another.
+
+\subsection{PSRO at three players}
+\label{sec:res-psro3}
+
+Starting from the preset meta-game, we ran four PSRO iterations (Table~\ref{tab:psro},
+top). The first response exploits the preset equilibrium by 13.8 points. Each later
+response gains less: 11.7, 7.0, and finally 0.8 points, with a 95\% interval of
+$[-1.2, 2.7]$ that includes zero. The final equilibrium mixes three responses: PSRO-3 (57\%),
+PSRO-1 (28\%) and PSRO-4 (15\%). $\alpha$-Rank instead puts its mass on PSRO-4 (ranked first
+in 92\% of bootstrap resamples), a strategy with only 15\% weight in the Nash mixture and a
+pure regret of 3.1 points. Once the strategy set contains strong responses, the two
+solution concepts disagree.
+
+\begin{table}[t]
+\centering
+\caption{PSRO iterations. Gain of each new response against the equilibrium of the
+meta-game before the step, in points above the fair share, with 95\% bootstrap intervals. At
+four players, the first run used 400 games per profile and was re-run with 1000
+(Section~\ref{sec:res-psro4}).}
+\label{tab:psro}
+\small
+\input{tables/psro}
+\end{table}
+
+Table~\ref{tab:eval3} evaluates the responses on 4500 new games against three pools. Every
+PSRO strategy beats Builder against every pool. The margins are 3.3 to 9.7 points against
+the core pool, 8.3 to 19.5 points against the held-out pool, and 8.7 to 11.3 points against
+the final equilibrium. Unlike the Tuned strategy of Section~\ref{sec:res-presets}, the
+equilibrium responses generalise to opponents they never met. A \emph{Robust} response,
+tuned against a training pool of half presets and half random strategies, does about as
+well (70.9\% against the held-out pool).
+
+\begin{table}[t]
+\centering
+\caption{Evaluation at three players: 4500 games per pool, the same games for every
+strategy. Win \% and difference to Builder in points (paired 95\% interval). $^{\circ}$:
+not significant after Holm correction ($p \ge 0.05$); all other differences are. A fair
+share is 33.3\%.}
+\label{tab:eval3}
+\small
+\input{tables/eval3}
+\end{table}
+
+The responses share a style (Table~\ref{tab:params}). Their base value is below one
+($\beta = 0.85$--$0.95$), so they decline to buy a property at the list price unless it
+advances one of their sets. They put almost no value on blocking ($\kappa \le 0.10$). They
+demand larger margins in trades ($\mu = 0.35$--$0.43$) than any preset. Later responses keep
+much more cash ($R$ rising from 33 to 517). Properties they decline go to auction, where
+they bid up to their own lower valuation. Section~\ref{sec:res-mechanism} tests whether this
+explains their behaviour at other table sizes.
+
+\begin{table}[t]
+\centering
+\caption{Parameters of Builder, the PSRO responses and the Robust response. 4P-$k$ is the
+response of iteration $k$ of the four-player run with 1000 games per profile.}
+\label{tab:params-learned}
+\small
+\input{tables/params}
+\end{table}
+
+\subsection{Other rules}
+\label{sec:res-rules}
+
+Are these conclusions specific to the standard rules? We rebuilt the meta-game of nine
+strategies (the six presets, Tuned, Robust and PSRO-4) under three variants, without
+re-tuning anything (Table~\ref{tab:rules}). When the game ends at the first bankruptcy, the
+picture is unchanged: the equilibrium is PSRO-4 (64\%) and Robust (36\%). Without trading,
+the PSRO and Robust strategies lose their edge (33.0\% and 32.4\% against the uniform mixture,
+down from 44.0\% and 47.0\%), and the equilibrium becomes Aggressive. At four players, the
+equilibrium is again Aggressive, $\alpha$-Rank picks Builder, and PSRO-4 wins only 16.7\%
+against the uniform mixture, where a fair share is 25\%. Trading and table size matter;
+the ending rule does not. The rest of the paper studies table size.
+
+\begin{table}[t]
+\centering
+\caption{Meta-games of nine strategies under rule variants (600 games per profile at three
+players, 400 at four). Win \% against the uniform mixture of the nine; equilibrium weights
+(replicator dynamics from the uniform mixture) in bold.}
+\label{tab:rules}
+\small
+\input{tables/rules}
+\end{table}
+
+\subsection{PSRO at four players}
+\label{sec:res-psro4}
+
+\tbd{4p results}
+
+\subsection{Transfer between table sizes}
+\label{sec:res-transfer}
+
+\tbd{transfer}
+
+\subsection{Why the three-player strategies fail at four players}
+\label{sec:res-mechanism}
+
+\tbd{mechanism}

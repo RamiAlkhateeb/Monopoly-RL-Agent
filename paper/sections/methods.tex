@@ -1,0 +1,91 @@
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Evaluation protocol}
+\label{sec:protocol}
+
+An \emph{opponent pool} is a set of strategies with weights. To evaluate candidates against
+a pool at $N$ players, we draw $G$ game setups once. A setup is the candidate's seat (cycling
+through all seats), $N-1$ opponents drawn independently from the pool, and a seed for the
+dice, cards and agent randomness. Every candidate then plays the same $G$ games: common
+random numbers~\citep{glasserman1992crn}. We report win rates with Wilson
+intervals~\citep{wilson1927}. Differences between candidates use a paired test on per-game
+win shares, a normal approximation that is accurate at our sample sizes. $p$-values are
+Holm-corrected~\citep{holm1979} within each table. Pairing helps most when candidates behave
+alike and share most of their luck. For example, with $G=4500$ four-player games, the paired
+95\% interval on the difference between two similar strategies is about $\pm1.0$ points,
+against $\pm1.8$ points for independent samples \tbd{check}.
+
+We use three kinds of pools. The \emph{core} pool holds the six presets with equal weight.
+The \emph{held-out} pool holds 30 parameter vectors drawn uniformly from the search box,
+plus the Random agent. It is generated from a seed never used for tuning, so no strategy was
+trained against it. The \emph{equilibrium} pool is a meta-game equilibrium mixture.
+
+\subsection{Symmetric meta-games}
+\label{sec:metagame}
+
+Given $S$ strategies and $N$ seats, a profile is a multiset of $N$ strategies; there are
+$\binom{S+N-1}{N}$ of them. For each profile we play $G$ games. Game $g$ uses the same seed
+for every profile, and seats rotate cyclically so that each strategy of the profile sits in
+every seat equally often. The payoff $u_s(p)$ is the mean win share of the seats playing $s$
+in profile $p$. The game is symmetric, so these payoffs define it completely.
+
+For a mixture $x$ over strategies, the fitness of $s$ is its expected payoff when the other
+$N-1$ seats are drawn independently from $x$:
+\begin{equation}
+  f_s(x) = \sum_{q} \binom{N-1}{q_1, \dots, q_S} \prod_{j} x_j^{q_j}\, u_s(\{s\} \cup q),
+\end{equation}
+where $q$ ranges over multisets of $N-1$ opponents with counts $q_j$. The regret of $x$ is
+$\max_s f_s(x) - \sum_s x_s f_s(x)$; a symmetric Nash equilibrium has regret zero. We find
+equilibria with discrete-time replicator dynamics~\citep{taylor1978replicator},
+$x_s \leftarrow x_s\,(1 + f_s(x) - \bar f(x))$, from the uniform mixture (and from random
+starts when stated), and drop weights below $10^{-3}$. All equilibria we report have regret
+below 0.01 points.
+
+\paragraph{$\alpha$-Rank for $N$ players.}
+We use single-population $\alpha$-Rank~\citep{omidshafiei2019alpharank} with population size
+$m=50$ and selection intensity $\alpha=50$. In a population of $m$ individuals with $k$
+playing $a$ and $m-k$ playing $b$, an individual's $N-1$ co-players are drawn without
+replacement from the other $m-1$ individuals. The number of co-players playing $b$ is then
+hypergeometric, which extends the two-player formula to $N$ players. The fixation
+probability of a single mutant follows the Moran process, and the stationary distribution
+of the resulting Markov chain over monomorphic populations is computed with
+Grassmann--Taksar--Heyman elimination~\citep{grassmann1985gth}, which is stable when
+fixation probabilities underflow.
+
+\paragraph{Uncertainty.}
+Confidence intervals for meta-game quantities use the bootstrap~\citep{efron1979bootstrap}
+over game indices. One resample of indices is applied to every profile, which keeps the
+pairing between profiles. We report the 2.5 and 97.5 percentiles of fitness, $\alpha$-Rank
+mass and PSRO gains, and how often each strategy is ranked first.
+
+\subsection{Best responses by cross-entropy search}
+\label{sec:cem}
+
+A best response to a pool is found by the cross-entropy method~\citep{rubinstein1999cem,deboer2005cem}
+over the seven parameters, rescaled to the unit cube. A diagonal Gaussian proposes $P$
+candidates per generation; candidate 0 is the current mean. All candidates of a generation
+play the same $G_c$ freshly drawn games against the pool (common random numbers again). The
+$E$ best candidates update the mean and standard deviation, with smoothing 0.7 and a floor
+of 0.03 on the standard deviation. The response is the final mean. In PSRO steps we use
+$P=24$, $E=6$, 15 generations and an initial standard deviation of 0.15 around the starting
+strategy.
+
+\subsection{PSRO and exploitability}
+\label{sec:psro}
+
+PSRO~\citep{lanctot2017psro} starts from a meta-game and repeats three steps. (1) Solve the
+meta-game for a symmetric equilibrium $x_k$. (2) Search for a best response to $x_k$, starting
+from the strategy with the highest fitness against $x_k$. (3) Add the response to the
+strategy set and simulate only the new profiles. Old profiles keep their games, and new
+profiles reuse the same seeds, so the extended meta-game equals one built from scratch.
+
+After step 3, the \emph{gain} $f_{\text{new}}(x_k) - 1/N$ measures how much the new response
+exploits the old equilibrium; we bootstrap its confidence interval. The largest gain of any
+strategy in the extended set, $\max_s f_s(x_k) - 1/N$, is a lower bound on the
+exploitability of $x_k$: better responses may exist outside the set. PSRO is converging when
+this bound is near zero. Because each gain is measured on the meta-game's $G$ games per
+profile, the bound cannot resolve effects smaller than the sampling noise. We therefore add
+a final \emph{exploitability check}. A fresh response to the final equilibrium is searched
+with the same settings, then evaluated against that equilibrium in $10^4$ games, together
+with the equilibrium strategies themselves.

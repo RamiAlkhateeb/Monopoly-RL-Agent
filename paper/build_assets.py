@@ -1,0 +1,418 @@
+"""Build the paper's tables (paper/tables/*.tex) and figures (paper/figures/*.pdf) from
+the result files in results/. Run from the repository root:
+
+    python paper/build_assets.py
+
+Tables or figures whose results are missing are skipped with a message.
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RES = os.path.join(ROOT, "results")
+TAB = os.path.join(ROOT, "paper", "tables")
+FIG = os.path.join(ROOT, "paper", "figures")
+sys.path.insert(0, ROOT)
+
+PARAMS = ["cash_reserve", "base_value", "set_bonus", "block_bonus", "build_reserve",
+          "trade_margin", "jail_exit"]
+SYMBOL = {"cash_reserve": "$R$", "base_value": r"$\beta$", "set_bonus": r"$\sigma$",
+          "block_bonus": r"$\kappa$", "build_reserve": "$B$", "trade_margin": r"$\mu$",
+          "jail_exit": "$J$"}
+
+
+def load(*parts):
+    path = os.path.join(RES, *parts)
+    if not os.path.exists(path):
+        return None
+    opener = gzip.open if path.endswith(".gz") else open
+    with opener(path, "rt") as f:
+        return json.load(f)
+
+
+def pct(x):
+    return f"{100 * x:.1f}"
+
+
+def minus(text):
+    import re
+    return re.sub(r"-0\.0(?!\d)", "0.0", text).replace("-", "$-$")
+
+
+def ci(lo, hi, signed=False):
+    f = "{:+.1f}" if signed else "{:.1f}"
+    return minus(f"[{f.format(100 * lo)}, {f.format(100 * hi)}]")
+
+
+def signed(x):
+    return minus(f"{100 * x:+.1f}")
+
+
+def tex_name(n):
+    return n.replace("_", r"\_")
+
+
+def mixture_text(mix, threshold=0.01):
+    items = sorted(((n, w) for n, w in mix.items() if w >= threshold), key=lambda t: -t[1])
+    return ", ".join(f"{tex_name(n)} {100 * w:.0f}\\%" for n, w in items)
+
+
+def write(name, lines):
+    os.makedirs(TAB, exist_ok=True)
+    with open(os.path.join(TAB, name), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print("wrote", name)
+
+
+def p_text(p):
+    if p < 1e-4:
+        return r"$<10^{-4}$"
+    return f"{p:.2g}" if p < 0.1 else f"{p:.2f}"
+
+
+# ============================================================================ tables
+def table_presets():
+    a = load("phase2", "analysis.json")
+    if a is None:
+        return print("skip presets")
+    rows = sorted(a["strategies"], key=lambda r: -r["vs_uniform"])
+    L = [r"\begin{tabular}{@{}lccc@{}}", r"\toprule",
+         r"Strategy & Win \% vs uniform mix & $\alpha$-Rank mass & Regret if all play it (pts) \\",
+         r"\midrule"]
+    for r in rows:
+        mass = r["alpharank"]
+        mass_txt = f"{mass:.3f}" if mass >= 5e-4 else "0.000"
+        L.append(f"{tex_name(r['name'])} & {pct(r['vs_uniform'])} {ci(*r['vs_uniform_ci'])} & "
+                 f"{mass_txt} & {pct(r['pure_regret'])} \\\\")
+    L += [r"\bottomrule", r"\end{tabular}"]
+    write("presets.tex", L)
+
+
+def eval_rows(pools, names, baseline="Builder"):
+    """One row per candidate: win % and difference to the baseline in each pool."""
+    out = []
+    for n in names:
+        cells = []
+        for e in pools:
+            c = e["candidates"].get(n)
+            if c is None:
+                cells += ["--", "--"]
+                continue
+            cells.append(pct(c["win_rate"]))
+            if n == baseline:
+                cells.append("--")
+            else:
+                star = "" if c["p_holm"] < 0.05 else r"$^{\circ}$"
+                cells.append(f"{signed(c['diff'])} {ci(*c['diff_ci'], signed=True)}{star}")
+        out.append(f"{tex_name(n)} & " + " & ".join(cells) + r" \\")
+    return out
+
+
+def table_eval3():
+    e = load("phase3", "evaluation.json")
+    if e is None:
+        return print("skip eval3")
+    pools = [e["core"], e["holdout"], e["equilibrium"]]
+    order = sorted(e["holdout"]["candidates"], key=lambda n: -e["holdout"]["candidates"][n]["win_rate"])
+    L = [r"\begin{tabular}{@{}lcccccc@{}}", r"\toprule",
+         r"& \multicolumn{2}{c}{Core presets} & \multicolumn{2}{c}{Held-out pool} & \multicolumn{2}{c}{3-player equilibrium} \\",
+         r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}",
+         r"Strategy & Win \% & $-$ Builder & Win \% & $-$ Builder & Win \% & $-$ Builder \\", r"\midrule"]
+    L += eval_rows(pools, order)
+    L += [r"\bottomrule", r"\end{tabular}"]
+    write("eval3.tex", L)
+
+
+def table_eval4(run="phase3_4p_1000"):
+    e = load(run, "evaluation.json")
+    if e is None:
+        return print("skip eval4")
+    pools = [e["core"], e["holdout"], e["equilibrium"]]
+    order = sorted(e["holdout"]["candidates"], key=lambda n: -e["holdout"]["candidates"][n]["win_rate"])
+    L = [r"\begin{tabular}{@{}lcccccc@{}}", r"\toprule",
+         r"& \multicolumn{2}{c}{Core presets} & \multicolumn{2}{c}{Held-out pool} & \multicolumn{2}{c}{4-player equilibrium} \\",
+         r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}",
+         r"Strategy & Win \% & $-$ Builder & Win \% & $-$ Builder & Win \% & $-$ Builder \\", r"\midrule"]
+    L += eval_rows(pools, order)
+    L += [r"\bottomrule", r"\end{tabular}"]
+    write("eval4.tex", L)
+
+
+def table_psro(run4="phase3_4p_1000"):
+    s3 = load("phase3", "psro.json")
+    s4 = load(run4, "psro.json")
+    s4_old = load("phase3_4p", "psro.json")
+    if s3 is None:
+        return print("skip psro")
+    L = [r"\begin{tabular}{@{}clcc@{}}", r"\toprule",
+         r"Iteration & Equilibrium before the step & Search start & Gain of the response (pts) \\",
+         r"\midrule",
+         r"\multicolumn{4}{@{}l}{\emph{3 players, 900 games per profile}} \\"]
+    for s in s3:
+        L.append(f"{s['iteration']} & {mixture_text(s['mixture'])} & {tex_name(s['start'])} & "
+                 f"{signed(s['response_gain'])} {ci(*s['response_gain_ci'], signed=True)} \\\\")
+    for label, steps in (("4 players, 400 games per profile (first run)", s4_old),
+                         ("4 players, 1000 games per profile", s4)):
+        if steps is None:
+            continue
+        L += [r"\midrule", rf"\multicolumn{{4}}{{@{{}}l}}{{\emph{{{label}}}}} \\"]
+        for s in steps:
+            L.append(f"{s['iteration']} & {mixture_text(s['mixture'])} & {tex_name(s['start'])} & "
+                     f"{signed(s['response_gain'])} {ci(*s['response_gain_ci'], signed=True)} \\\\")
+    L += [r"\bottomrule", r"\end{tabular}"]
+    write("psro.tex", L)
+
+
+def table_check(run4="phase3_4p_1000"):
+    c = load(run4, "check.json")
+    if c is None:
+        return print("skip check")
+    L = [r"\begin{tabular}{@{}llccc@{}}", r"\toprule",
+         r"Table & Final equilibrium & Response win \% & Response $-$ fair (pts) & Response $-$ main eq.\ strategy (pts) \\",
+         r"\midrule"]
+    for key, n in (("3p", 3), ("4p", 4)):
+        d = c[key]
+        r = d["evaluation"]["candidates"]["Response"]
+        fair = 1 / n
+        L.append(f"{n} players & {mixture_text(d['mixture'])} & {pct(r['win_rate'])} {ci(*r['ci'])} & "
+                 f"{signed(r['win_rate'] - fair)} {ci(r['ci'][0] - fair, r['ci'][1] - fair, signed=True)} & "
+                 f"{signed(r['diff'])} {ci(*r['diff_ci'], signed=True)} \\\\")
+    L += [r"\bottomrule", r"\end{tabular}"]
+    write("check.tex", L)
+
+
+def table_rules():
+    variants = [("3p", "3 players"), ("3p-no-trading", "no trading"),
+                ("3p-first-bankruptcy", "first bankruptcy ends"), ("4p", "4 players")]
+    data = {k: load("phase3", f"robustness_{k}.json") for k, _ in variants}
+    if any(v is None for v in data.values()):
+        return print("skip rules")
+    names = data["3p"]["names"]
+    L = [r"\begin{tabular}{@{}l" + "c" * len(variants) + r"@{}}", r"\toprule",
+         "Strategy & " + " & ".join(t for _, t in variants) + r" \\", r"\midrule"]
+    for n in names:
+        cells = []
+        for k, _ in variants:
+            row = next(r for r in data[k]["analysis"]["strategies"] if r["name"] == n)
+            w = data[k]["equilibrium"].get(n, 0.0)
+            mark = rf" \textbf{{({100 * w:.0f}\%)}}" if w >= 0.01 else ""
+            cells.append(pct(row["vs_uniform"]) + mark)
+        L.append(f"{tex_name(n)} & " + " & ".join(cells) + r" \\")
+    L += [r"\midrule", "Fair share & 33.3 & 33.3 & 33.3 & 25.0 \\\\", r"\bottomrule", r"\end{tabular}"]
+    write("rules.tex", L)
+
+
+def table_params(run4="phase3_4p_1000"):
+    from monopoly_sim import PRESETS
+    cols = [("Builder", dict(zip(PARAMS, PRESETS["Builder"].as_vector())))]
+    for s in load("phase3", "psro.json") or []:
+        cols.append((s["response_name"], s["response"]))
+    r = load("phase3", "robust.json")
+    if r:
+        cols.append(("Robust", r["params"]))
+    for s in load(run4, "psro.json") or []:
+        cols.append((s["response_name"], s["response"]))
+    L = [r"\begin{tabular}{@{}l" + "r" * len(cols) + r"@{}}", r"\toprule",
+         "& " + " & ".join(tex_name(n).replace("PSRO4P-", "4P-") for n, _ in cols) + r" \\", r"\midrule"]
+    for p in PARAMS:
+        vals = []
+        for _, d in cols:
+            v = d[p]
+            vals.append(f"{v:.0f}" if p in ("cash_reserve", "build_reserve") else f"{v:.2f}")
+        L.append(f"{SYMBOL[p]} & " + " & ".join(vals) + r" \\")
+    L += [r"\bottomrule", r"\end{tabular}"]
+    write("params.tex", L)
+
+
+def table_transfer(run4="phase3_4p_1000"):
+    t = load(run4, "transfer.json")
+    if t is None:
+        return print("skip transfer")
+    L = [r"\begin{tabular}{@{}lcccc@{}}", r"\toprule",
+         r"& \multicolumn{2}{c}{3 players vs 3-player eq.} & \multicolumn{2}{c}{4 players vs 4-player eq.} \\",
+         r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}",
+         r"Strategy & Win \% & Norm.\ share & Win \% & Norm.\ share \\", r"\midrule"]
+    for n in t["3p"]["candidates"]:
+        a, b = t["3p"]["candidates"][n], t["4p"]["candidates"][n]
+        L.append(f"{tex_name(n)} & {pct(a['win_rate'])} {ci(*a['ci'])} & {3 * a['win_rate']:.2f} & "
+                 f"{pct(b['win_rate'])} {ci(*b['ci'])} & {4 * b['win_rate']:.2f} \\\\")
+    L += [r"\bottomrule", r"\end{tabular}"]
+    write("transfer.tex", L)
+
+
+MECH_COLS = [("acquired", "Props.", 1), ("decline_rate", "Declined", 2), ("auction_share", "Via auction", 2),
+             ("auction_price_ratio", "Auction price", 2), ("trades", "Trades", 1), ("p_set", "P(set)", 2),
+             ("houses_built", "Houses", 1), ("p_bankrupt", "P(bankrupt)", 2)]
+
+
+def table_mechanism():
+    f = load("mechanism", "factorial.json")
+    if f is None:
+        return print("skip mechanism")
+    cfg = load("mechanism", "config.json")
+    eq3, eq4 = cfg["equilibria"]["eq3"], cfg["equilibria"]["eq4"]
+    focal = list(f["eq3-3"]["candidates"])
+    L = [r"\begin{tabular}{@{}ll" + "c" * (len(MECH_COLS) + 1) + r"@{}}", r"\toprule",
+         "Setting & Strategy & Norm.\\ share & " + " & ".join(c[1] for c in MECH_COLS) + r" \\", r"\midrule"]
+    cells = [("eq3-3", r"3p vs \eqthree"), ("eq4-4", r"4p vs \eqfour"), ("eq3-4", r"4p vs \eqthree"),
+             ("eq4-3", r"3p vs \eqfour")]
+    for k, (key, label) in enumerate(cells):
+        if key not in f:
+            continue
+        cand = f[key]["candidates"]
+        for j, n in enumerate(focal):
+            row = cand[n]
+            vals = [f"{row['norm']:.2f}"]
+            for col, _, d in MECH_COLS:
+                v = row["seat"][col]
+                vals.append("--" if v is None else f"{v:.{d}f}")
+            L.append((label if j == 0 else "") + f" & {tex_name(n)} & " + " & ".join(vals) + r" \\")
+        opp = cand[focal[0]]["opponents"]
+        vals = ["--"] + ["--" if opp[c] is None else f"{opp[c]:.{d}f}" for c, _, d in MECH_COLS]
+        L.append(r" & \emph{opponents} & " + " & ".join(vals) + r" \\")
+        if k < len(cells) - 1:
+            L.append(r"\midrule")
+    L += [r"\bottomrule", r"\end{tabular}"]
+    write("mechanism.tex", L)
+
+
+def table_swaps():
+    s = load("mechanism", "swaps.json")
+    cfg = load("mechanism", "config.json")
+    if s is None or cfg is None:
+        return print("skip swaps")
+    m3, p3 = cfg["main"]["eq3"]
+    m4, p4 = cfg["main"]["eq4"]
+    keys = list(s)
+    swaps = PARAMS + ["cash_reserve+base_value"]
+    L = [r"\begin{tabular}{@{}lcc" + "c" * (2 * len(keys)) + r"@{}}", r"\toprule",
+         rf"& & & \multicolumn{{{len(keys)}}}{{c}}{{{tex_name(m3)} with {tex_name(m4)}'s value}} & "
+         rf"\multicolumn{{{len(keys)}}}{{c}}{{{tex_name(m4)} with {tex_name(m3)}'s value}} \\",
+         rf"\cmidrule(lr){{4-{3 + len(keys)}}}\cmidrule(lr){{{4 + len(keys)}-{3 + 2 * len(keys)}}}",
+         rf"Parameter & {tex_name(m3)} & {tex_name(m4)} & "
+         + " & ".join(f"{s[k]['num_players']} players" for k in keys) * 1 + " & "
+         + " & ".join(f"{s[k]['num_players']} players" for k in keys) + r" \\", r"\midrule"]
+    for p in swaps:
+        if "+" in p:
+            label, a, b = r"$R$ and $\beta$", "", ""
+        else:
+            label = SYMBOL[p]
+            fmt = "{:.0f}" if p in ("cash_reserve", "build_reserve") else "{:.2f}"
+            a, b = fmt.format(p3[p]), fmt.format(p4[p])
+        cells = []
+        for base in (m3, m4):
+            for k in keys:
+                r = s[k]["rows"][f"{base}|{p}"]
+                star = r"$^{\ast}$" if r["p_holm"] < 0.05 else ""
+                cells.append(f"{signed(r['diff'])}{star}")
+        L.append(f"{label} & {a} & {b} & " + " & ".join(cells) + r" \\")
+    base_line = []
+    for base in (m3, m4):
+        for k in keys:
+            base_line.append(pct(s[k]["rows"][base]["win_rate"]))
+    L += [r"\midrule", r"Unchanged (win \%) & & & " + " & ".join(base_line) + r" \\",
+          r"\bottomrule", r"\end{tabular}"]
+    write("swaps.tex", L)
+
+
+# ============================================================================ figures
+def setup_mpl():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({
+        "font.size": 8, "axes.titlesize": 8, "axes.labelsize": 8, "legend.fontsize": 7,
+        "xtick.labelsize": 7, "ytick.labelsize": 7, "axes.spines.top": False,
+        "axes.spines.right": False, "axes.edgecolor": "#666666", "axes.linewidth": 0.6,
+        "xtick.color": "#666666", "ytick.color": "#666666", "axes.labelcolor": "#191919",
+        "text.color": "#191919", "grid.color": "#e6e6e6", "grid.linewidth": 0.6,
+        "pdf.fonttype": 42, "font.family": "serif",
+    })
+    return plt
+
+
+SERIES = ["#257de0", "#f47230", "#00b894"]   # blue, orange, aqua (validated slots 1-3)
+
+
+def figure_psro(run4="phase3_4p_1000"):
+    s3, s4 = load("phase3", "psro.json"), load(run4, "psro.json")
+    if s3 is None or s4 is None:
+        return print("skip fig_psro")
+    check = load(run4, "check.json")
+    plt = setup_mpl()
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.1), sharey=True)
+    for ax, steps, n, key in ((axes[0], s3, 3, "3p"), (axes[1], s4, 4, "4p")):
+        it = [s["iteration"] for s in steps]
+        g = [100 * s["response_gain"] for s in steps]
+        lo = [100 * (s["response_gain"] - s["response_gain_ci"][0]) for s in steps]
+        hi = [100 * (s["response_gain_ci"][1] - s["response_gain"]) for s in steps]
+        ax.axhline(0, color="#999999", lw=0.8, ls="--", zorder=0)
+        ax.errorbar(it, g, yerr=[lo, hi], color=SERIES[0], marker="o", ms=4, lw=1.5, capsize=2,
+                    label="PSRO response vs previous equilibrium")
+        if check:
+            r = check[key]["evaluation"]["candidates"]["Response"]
+            fair = 1 / n
+            x = it[-1] + 1
+            ax.errorbar([x], [100 * (r["win_rate"] - fair)],
+                        yerr=[[100 * (r["win_rate"] - r["ci"][0])], [100 * (r["ci"][1] - r["win_rate"])]],
+                        color=SERIES[1], marker="s", ms=4, lw=1.5, capsize=2,
+                        label="check: fresh response vs final equilibrium")
+            ax.set_xticks(it + [x])
+            ax.set_xticklabels([str(i) for i in it] + ["check"])
+        else:
+            ax.set_xticks(it)
+        ax.set_title(f"{n} players")
+        ax.set_xlabel("PSRO iteration")
+        ax.grid(axis="y")
+    axes[0].set_ylabel("Gain over fair share (pts)")
+    handles, labels = axes[1].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 1.08))
+    fig.tight_layout()
+    os.makedirs(FIG, exist_ok=True)
+    fig.savefig(os.path.join(FIG, "psro.pdf"), bbox_inches="tight")
+    print("wrote figures/psro.pdf")
+
+
+def figure_factorial():
+    f = load("mechanism", "factorial.json")
+    cfg = load("mechanism", "config.json")
+    if f is None or cfg is None:
+        return print("skip fig_factorial")
+    plt = setup_mpl()
+    sizes = cfg["settings"]["sizes"]
+    m3, m4 = cfg["main"]["eq3"][0], cfg["main"]["eq4"][0]
+    shown = [m3, m4, "Builder"]
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.3), sharey=True)
+    for ax, pop, title in ((axes[0], "eq3", "Opponents from the 3-player equilibrium"),
+                           (axes[1], "eq4", "Opponents from the 4-player equilibrium")):
+        ax.axhline(1, color="#999999", lw=0.8, ls="--", zorder=0)
+        for k, n in enumerate(shown):
+            rows = [f[f"{pop}-{s}"]["candidates"][n] for s in sizes]
+            y = [r["norm"] for r in rows]
+            lo = [r["norm_ci"][0] for r in rows]
+            hi = [r["norm_ci"][1] for r in rows]
+            ax.fill_between(sizes, lo, hi, color=SERIES[k], alpha=0.15, lw=0)
+            ax.plot(sizes, y, color=SERIES[k], marker="os^"[k], ms=4, lw=1.5, label=n)
+            ax.annotate(n, (sizes[-1], y[-1]), xytext=(4, 0), textcoords="offset points",
+                        va="center", fontsize=7, color="#191919")
+        ax.set_title(title)
+        ax.set_xticks(sizes)
+        ax.set_xlabel("Players at the table")
+        ax.set_xlim(sizes[0] - 0.2, sizes[-1] + 0.9)
+        ax.grid(axis="y")
+    axes[0].set_ylabel("Win share × players (1 = fair)")
+    axes[1].legend(loc="upper right", frameon=False)
+    fig.tight_layout()
+    os.makedirs(FIG, exist_ok=True)
+    fig.savefig(os.path.join(FIG, "factorial.pdf"), bbox_inches="tight")
+    print("wrote figures/factorial.pdf")
+
+
+if __name__ == "__main__":
+    for fn in (table_presets, table_eval3, table_eval4, table_psro, table_check, table_rules,
+               table_params, table_transfer, table_mechanism, table_swaps, figure_psro, figure_factorial):
+        fn()

@@ -1,0 +1,95 @@
+\section{The game and the strategy space}
+\label{sec:game}
+
+\subsection{Simulator}
+
+The simulator implements the standard 40-square board: 22 streets in eight colour groups,
+four stations, two utilities, two taxes, and the usual prices and rents. Squares have
+generic names. Players start with 1500 and collect 200 when passing GO. Chance and community
+cards (16 each) follow the classic decks, including movement cards, repairs, payments
+between players, and get-out-of-jail cards that can be kept. Jail follows the usual rules:
+a player may pay 50 or use a card before rolling, otherwise rolls for a double, and pays
+after the third failure; three doubles in a row send a player to jail. Rent doubles for an
+unimproved full colour group. Houses and hotels are built evenly on full groups with no
+mortgage. Properties can be mortgaged for half their price and lifted for the mortgage
+value plus 10\%. A player who cannot pay sells buildings at half price and mortgages
+properties, in an order the agent chooses. If that is not enough, the player goes bankrupt
+and everything goes to the creditor, or back to the bank.
+
+Each turn has the phases trade, lift mortgages, build, then roll and move. A player may make
+one trade offer per turn, before rolling. An offer exchanges unmortgaged properties from
+groups without buildings, plus cash; the responder accepts or refuses it. A player who
+lands on an unowned property may buy it at the list price; otherwise it is auctioned. The
+auction is a sealed proxy-bid auction equivalent to an ascending auction. Every solvent
+player submits a maximum bid, and the highest bidder pays the second-highest bid plus one
+increment of 10 (at most their own bid). Ties go to the first bidder in turn order. Bids are
+capped at the bidder's cash, and if nobody bids at least 10 the property stays unowned.
+
+The game ends when one player is left, or after 200 rounds. The winner is then the player
+with the highest net worth: cash, properties at list price (half if mortgaged), and
+buildings at cost. A player's payoff is the \emph{win share}: 1 for a sole winner, $1/k$ for
+each of $k$ tied winners, 0 otherwise. A fair share is therefore $1/N$ at an $N$-player
+table.
+
+Three simplifications differ from the printed rules. The bank never runs out of houses.
+Properties returned to the bank by a bankruptcy are not auctioned at once. Mortgaged
+properties cannot be traded. The simulator is deterministic given a seed, independent of
+how games are distributed over processes. It is covered by unit tests of every rule and by
+invariant checks over random games, such as conservation of cards and legality of
+buildings.
+
+\subsection{A parametric strategy space}
+\label{sec:strategy}
+
+All non-random strategies in this paper are instances of one parametric agent with seven
+parameters (Table~\ref{tab:params}). Its decisions rest on a valuation of each property.
+Let $c_i$ be the list price of property~$i$, $m_i$ the fraction of the \emph{other}
+properties of $i$'s set owned by the player, and $t_i$ the largest such fraction owned by a
+single opponent. Here a set is a colour group, the four stations, or the two utilities.
+The value of $i$ to the player is
+\begin{equation}
+  v_i = c_i\,\bigl(\beta + \sigma\, m_i + \kappa\, t_i\bigr),
+  \label{eq:value}
+\end{equation}
+with base value $\beta$, set bonus $\sigma$ and block bonus $\kappa$. The decisions are:
+\begin{itemize}
+  \item \textbf{Buy} an unowned property at the list price iff $v_i \ge c_i$ and the cash left
+  is at least the cash reserve $R$.
+  \item \textbf{Bid} up to $\min(v_i, \text{cash} - R)$ in an auction.
+  \item \textbf{Build} greedily: repeatedly add the legal house with the largest rent increase
+  per unit cost, while the cash left stays at least the build reserve~$B$.
+  \item \textbf{Lift mortgages} in decreasing order of value while the cash left stays at
+  least~$B$.
+  \item \textbf{Trade}: propose the offer with the largest surplus among (a) buying a property
+  that completes one of the player's sets for cash $\min(v_q/(1+\mu), \text{cash} - R)$ and
+  (b) swapping one of the player's properties that completes the other player's set for it,
+  if $v_q \ge (1+\mu)\,v_g$. Accept an offer iff the value received is at least $(1+\mu)$ times
+  the value given. The margin $\mu$ makes both sides demand a surplus. A refused offer is not
+  repeated until some property changes hands.
+  \item \textbf{Leave jail early} (card or fine) iff at least a fraction $J$ of the properties
+  is still unowned and paying keeps cash at least~$R$.
+  \item \textbf{Raise cash} by selling buildings and mortgaging in increasing order of value.
+\end{itemize}
+Six hand-designed presets span different styles (Table~\ref{tab:params}). Two baselines
+are \emph{BuyAll} (buys everything) and \emph{Hoarder} (never buys or builds). A
+\emph{Random} agent makes coin-flip decisions and random bids.
+
+\begin{table}[t]
+\centering
+\caption{The seven parameters, their search bounds, and the hand-designed presets.}
+\label{tab:params}
+\small
+\begin{tabular}{@{}llcrrrrrr@{}}
+\toprule
+Parameter & Meaning & Bounds & Balanced & Cautious & Aggressive & Collector & Blocker & Builder \\
+\midrule
+$R$ & cash reserve (buy, bid, trade, jail) & $[0, 1000]$ & 150 & 400 & 0 & 100 & 150 & 50 \\
+$\beta$ & base value & $[0, 2]$ & 1.0 & 0.9 & 1.3 & 1.1 & 1.0 & 1.0 \\
+$\sigma$ & set bonus & $[0, 3]$ & 1.0 & 0.5 & 1.5 & 2.5 & 0.8 & 1.2 \\
+$\kappa$ & block bonus & $[0, 3]$ & 0.5 & 0.3 & 0.5 & 0.2 & 2.0 & 0.3 \\
+$B$ & build reserve & $[0, 1000]$ & 200 & 500 & 0 & 150 & 200 & 0 \\
+$\mu$ & trade margin & $[0, 1]$ & 0.20 & 0.30 & 0.10 & 0.15 & 0.30 & 0.20 \\
+$J$ & jail exit threshold & $[0, 1]$ & 0.3 & 0.6 & 0.0 & 0.2 & 0.3 & 0.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
