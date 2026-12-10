@@ -23,8 +23,14 @@
 
 \newcommand{\pts}{\,pts}
 \newcommand{\tbd}[1]{\textcolor{red}{[#1]}}
-\newcommand{\eqthree}{\textsc{eq3}}
-\newcommand{\eqfour}{\textsc{eq4}}
+% Where the code is: a link in the preprint, the supplementary material in the anonymous version.
+\ifdefined\PREPRINT
+  \newcommand{\codeavail}{at \url{https://github.com/RamiAlkhateeb/Monopoly-RL-Agent}}
+\else
+  \newcommand{\codeavail}{in the supplementary material}
+\fi
+\newcommand{\eqthree}{\textup{\textsc{eq3}}}
+\newcommand{\eqfour}{\textup{\textsc{eq4}}}
 
 \title{Equilibrium Strategies for Monopoly Depend on the Number of Players:\\An Empirical Game-Theoretic Study}
 

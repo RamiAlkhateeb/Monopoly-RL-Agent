@@ -5,7 +5,10 @@
 Our results add two conditions to any claim that a Monopoly agent plays well: which
 opponents, and how many. A best response to the presets ties the best preset against them
 and falls behind it against held-out opponents. The equilibrium strategies of three-player
-tables beat everything we tried at three players and fall to about half a fair share at four.
+tables earn a fair share against their own equilibrium and win a tenth of one at four players.
+And at both table sizes, the equilibrium strategy with the largest weight trails Builder when
+the opponents are the presets themselves (PSRO-7 by 2.7 points at three players, PSRO4P-2 by 2.5
+at four).
 A single win rate against a fixed set of opponents at one table size, the usual
 report~\citep{bailis2014monopoly,bonjour2022monopoly}, cannot reveal either effect. We
 suggest reporting results against several pools, one of them held out, and at more than
@@ -29,14 +32,16 @@ A second problem does not shrink with more games per profile: the oracle. Our be
 come from a stochastic local search, scored on 400 games per candidate. At three players, the
 last PSRO step gained 0.8 points, yet a second search with another seed exploited the same
 equilibrium by 4.7 points on $10^4$ games. A small gain from one run of the oracle is weak
-evidence of convergence. \tbd{3p continuation outcome}. We recommend an independent check of
+evidence of convergence. Four more iterations, with gains of 5.7, 2.6, 0.2 and 2.8 points,
+brought the gain found by the check down to 0.8 points $[-0.2, 1.7]$. We recommend an independent check of
 this kind as the stopping test of PSRO: a fresh response, evaluated on many more games than the
 oracle uses.
 
 \paragraph{Solution concepts.}
 For the presets, Nash equilibrium, $\alpha$-Rank and fitness against the uniform mixture
 agree. Once PSRO adds strong, similar responses, they disagree. At three players, Nash puts
-57\% on PSRO-3, while $\alpha$-Rank puts all its mass on PSRO-4, which has 15\% Nash weight.
+47\% on PSRO-7, while $\alpha$-Rank spreads its mass over four strategies and ranks PSRO-4,
+which has no Nash weight, first in 66\% of bootstrap resamples.
 At four players, Nash puts all its weight on PSRO4P-2, while $\alpha$-Rank puts 0.999 of its
 mass on Aggressive, with a bootstrap interval of $[0.001, 1.000]$. Both are pure equilibria of
 the final meta-game: no strategy in it gains against a table of either. The meta-game
@@ -55,16 +60,22 @@ exploitability bounds hold only within this space. The cross-entropy oracle is a
 from the strongest existing strategy, and the replicator dynamics from the uniform mixture
 select one of possibly several equilibria; we consider only symmetric equilibria. The
 simulator departs from the printed rules in three minor ways (Section~\ref{sec:game}), and
-the payoff is the win share, which ignores margins of victory. All experiments ran on a
+the payoff is the win share, which ignores margins of victory. The game statistics of
+Section~\ref{sec:res-mechanism} are correlational. The parameter swaps are causal but local:
+they change one parameter at a time around two points of the strategy space. All experiments
+ran on a
 four-core machine, which limited the number of PSRO iterations and games per profile at four
 players and kept us from running PSRO at five or more players.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-We built an open Monopoly testbed and analysed it with empirical game theory. At three
-players, PSRO with cross-entropy best responses converges in four iterations to strategies
-that beat the best hand-designed strategy against every opponent pool, including one held
-out. These strategies do not survive a fourth player. \tbd{one-sentence mechanism}. The
-strategies learned at four players transfer better in the other direction. Equilibrium play
-in Monopoly is a function of the table, and evaluation should say which table it used.
+We built an open Monopoly testbed and analysed it with empirical game theory. With an
+independent check as the stopping test, PSRO finds symmetric equilibria at three and four
+players that a fresh best response exploits by less than one point. The two equilibria are far
+apart. The three-player equilibrium declines properties at list price and buys them at auction
+at a discount. That works against two selective rivals and fails at larger tables, where
+auctions are competitive and rivals who buy at list price leave it without colour groups. At
+four players it wins a tenth of a fair share, while the four-player equilibrium keeps two
+thirds of a fair share at three. Equilibrium play in Monopoly is a function of the table, and
+evaluation should say which table it used.

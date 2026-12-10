@@ -3,14 +3,18 @@ Monopoly is a stochastic, general-sum board game with auctions and trading, usua
 by training agents against a fixed set of opponents at a fixed table size. We ask how far
 good strategies depend on the number of players. We build an open simulator, a
 seven-parameter strategy space, and an evaluation protocol with common random numbers and a
-held-out opponent pool, and analyse the game with empirical game theory. At three players,
-policy-space response oracles (PSRO) with cross-entropy best responses reduce the measured
-exploitability from 13.8 to 0.8 points of win share in four iterations. The resulting
-strategies beat the best hand-designed strategy against every opponent pool, by 3 to 20
-points. At four-player tables, the same strategies win only about half of their fair share
-against the four-player equilibrium, while strategies found by PSRO at four players keep most
-of their strength at three. A factorial experiment, game statistics and parameter swaps
-\tbd{mechanism}. We also show that at four players, 400 games per meta-game profile are too
-few for PSRO to detect improvements of about 2 points, and we give an independent check for
-this failure. Code and data reproduce every number in the paper.
+held-out opponent pool, and analyse the game with empirical game theory. Policy-space response
+oracles (PSRO) with cross-entropy best responses find symmetric equilibria at three and at four
+players that an independent best response, evaluated on $10^4$ games, exploits by less than one
+point of win share. The two equilibria are far apart. The three-player equilibrium values
+ordinary properties below their list price and buys them at auction at a discount. The
+four-player equilibrium buys at list price. Against the four-player equilibrium, the
+three-player strategies win a tenth of a fair share; against the three-player equilibrium,
+the four-player strategy wins two thirds. A factorial experiment, game statistics and parameter
+swaps explain the failure: more bidders erase the auction discount, rivals who buy at list
+price leave the selective strategy without colour groups, and the valuation of properties
+alone accounts for most of the gap. We also find that the usual stopping rule of PSRO is
+unreliable with a stochastic oracle and noisy payoffs, and propose an independent
+exploitability check as the stopping test. Code and data, which reproduce every number in the
+paper, are available \codeavail.
 \end{abstract}

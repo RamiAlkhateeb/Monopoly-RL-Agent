@@ -30,7 +30,7 @@ PSRO (4p) & 4 iterations; CEM $15 \times 24$, 400 games; meta-game 1000 games pe
 Exploitability checks & CEM $15 \times 24$, 400 games; $10^4$ evaluation games; three checks & 16 \\
 Evaluation (4p) & 4500 games per pool, plus a first transfer test & 14 \\
 Evaluation (3p, 8 iterations) & 4500 games per pool (same games as phase 3 for the core and held-out pools) & 12 \\
-Mechanism & 3000 games per cell; parameter swaps 4500 games & \tbd{} \\
+Mechanism & 3000 games per cell (2--5 players, two populations, and no trading); transfer and parameter swaps 4500 games per setting & 14 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -54,4 +54,19 @@ python paper/build_assets.py
 \section{Additional results}
 \label{app:more}
 
-\tbd{four-player evaluation table, transfer table}
+Table~\ref{tab:factorial} gives the normalised shares behind Figure~\ref{fig:factorial} for
+each strategy of the two equilibria and for Builder. The three strategies of \eqthree{} react
+differently to table size against their own population. PSRO-8, the most selective ($R = 663$,
+$\beta = 0.71$), falls from 1.23 at two players to 0.20 at five; PSRO-3, the least selective
+($\beta = 0.95$), rises from 0.79 to 1.54. Against \eqfour{}, all three collapse at four
+players. Every results folder of the repository also holds a report with the per-pool
+evaluations, the meta-game analyses and the parameters of every response.
+
+\begin{table}[h]
+\centering
+\caption{Normalised share (win share $\times$ players) of one entrant against opponents drawn
+from \eqthree{} or \eqfour{}, at two to five players; 3000 games per cell.}
+\label{tab:factorial}
+\small
+\input{tables/factorial}
+\end{table}

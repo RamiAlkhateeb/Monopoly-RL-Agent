@@ -265,7 +265,34 @@ def table_transfer():
 
 MECH_COLS = [("acquired", "Props.", 1), ("decline_rate", "Declined", 2), ("auction_share", "Via auction", 2),
              ("auction_price_ratio", "Auction price", 2), ("trade_cash", "Trade cash", 0), ("p_set", "P(set)", 2),
-             ("rent_received", "Rent in", 0), ("rent_paid", "Rent out", 0), ("p_bankrupt", "P(bankr.)", 2)]
+             ("rent_received", "Rent in", 0), ("p_bankrupt", "P(bankrupt)", 2)]
+
+
+def table_factorial():
+    f = load("mechanism", "factorial.json")
+    cfg = load("mechanism", "config.json")
+    if f is None or cfg is None:
+        return print("skip factorial")
+    sizes = cfg["settings"]["sizes"]
+    focal = list(f["eq3-3"]["candidates"])
+    k = len(sizes)
+    L = [r"\begin{tabular}{@{}l" + "c" * (2 * k) + r"@{}}", r"\toprule",
+         rf"& \multicolumn{{{k}}}{{c}}{{Opponents from \eqthree}} & \multicolumn{{{k}}}{{c}}{{Opponents from \eqfour}} \\",
+         rf"\cmidrule(lr){{2-{k + 1}}}\cmidrule(lr){{{k + 2}-{2 * k + 1}}}",
+         "Players & " + " & ".join(str(n) for n in sizes * 2) + r" \\", r"\midrule"]
+    for name in focal:
+        cells = [f"{f[f'{pop}-{n}']['candidates'][name]['norm']:.2f}" for pop in ("eq3", "eq4") for n in sizes]
+        L.append(f"{tex_name(name)} & " + " & ".join(cells) + r" \\")
+    L += [r"\bottomrule", r"\end{tabular}"]
+    write("factorial.tex", L)
+
+
+def stacked(text):
+    """A column header on two lines, split at its first space."""
+    if " " not in text:
+        return text
+    a, b = text.split(" ", 1)
+    return rf"\begin{{tabular}}[b]{{@{{}}c@{{}}}}{a}\\{b}\end{{tabular}}"
 
 
 def table_mechanism():
@@ -274,24 +301,25 @@ def table_mechanism():
     if f is None or cfg is None:
         return print("skip mechanism")
     m3, m4 = cfg["main"]["eq3"][0], cfg["main"]["eq4"][0]
-    L = [r"\begin{tabular}{@{}ll" + "r" * (len(MECH_COLS) + 1) + r"@{}}", r"\toprule",
-         "Setting & Seat & Norm.\\ share & " + " & ".join(c[1] for c in MECH_COLS) + r" \\", r"\midrule"]
-    cells = [("eq3-3", r"3p vs \eqthree"), ("eq3-4", r"4p vs \eqthree"), ("eq4-3", r"3p vs \eqfour"),
-             ("eq4-4", r"4p vs \eqfour"), ("eq3-3-notrade", r"3p vs \eqthree, no trading")]
-    for k, (key, label) in enumerate(cells):
+    width = len(MECH_COLS) + 2
+    L = [r"\begin{tabular}{@{}l" + "r" * (len(MECH_COLS) + 1) + r"@{}}", r"\toprule",
+         "Seat & " + " & ".join(stacked(t) for t in ["Norm. share"] + [c[1] for c in MECH_COLS]) + r" \\"]
+    cells = [("eq3-3", r"3 players vs \eqthree"), ("eq3-4", r"4 players vs \eqthree"),
+             ("eq4-3", r"3 players vs \eqfour"), ("eq4-4", r"4 players vs \eqfour"),
+             ("eq3-3-notrade", r"3 players vs \eqthree, no trading")]
+    for key, label in cells:
         if key not in f:
             continue
         cand = f[key]["candidates"]
+        L += [r"\midrule", rf"\multicolumn{{{width}}}{{@{{}}l}}{{\emph{{{label}}}}} \\"]
         rows = [(m3, cand[m3]["norm"], cand[m3]["seat"]), (m4, cand[m4]["norm"], cand[m4]["seat"]),
-                (r"\emph{opponents}", None, cand[m3]["opponents"])]
-        for j, (name, norm, st) in enumerate(rows):
+                ("opponents", None, cand[m3]["opponents"])]
+        for name, norm, st in rows:
             vals = ["--" if norm is None else f"{norm:.2f}"]
             for col, _, d in MECH_COLS:
                 v = st[col]
                 vals.append("--" if v is None else minus(f"{v:.{d}f}"))
-            L.append((label if j == 0 else "") + f" & {tex_name(name)} & " + " & ".join(vals) + r" \\")
-        if k < len(cells) - 1:
-            L.append(r"\midrule")
+            L.append(f"\\quad {tex_name(name)} & " + " & ".join(vals) + r" \\")
     L += [r"\bottomrule", r"\end{tabular}"]
     write("mechanism.tex", L)
 
@@ -445,5 +473,6 @@ def figure_factorial():
 
 if __name__ == "__main__":
     for fn in (table_presets, table_eval3, table_eval4, table_psro, table_check, table_rules,
-               table_params, table_transfer, table_mechanism, table_swaps, figure_psro, figure_factorial):
+               table_params, table_transfer, table_mechanism, table_factorial, table_swaps, figure_psro,
+               figure_factorial):
         fn()

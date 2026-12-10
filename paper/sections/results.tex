@@ -91,8 +91,9 @@ equilibrium weight, with 95\% intervals.}
 \centering
 \includegraphics[width=\linewidth]{figures/psro}
 \caption{Gain of each PSRO response against the equilibrium of the meta-game before its
-step, and of the response found by the independent check against the final equilibrium
-(95\% intervals). Four players: the run with 1000 games per profile.}
+step, and of the response found by each independent check (95\% intervals). A check is drawn
+at the iteration whose equilibrium it tests: at three players after iterations 4 and 8, at four
+players after iteration 4 of the run with 1000 games per profile.}
 \label{fig:psro}
 \end{figure}
 
@@ -141,7 +142,8 @@ strategies of the final equilibria, \eqthree{} and \eqfour{}.}
 \label{sec:res-rules}
 
 Are these conclusions specific to the standard rules? We rebuilt the meta-game of nine
-strategies (the six presets, Tuned, Robust and PSRO-4) under three variants, without
+strategies (the six presets, Tuned, Robust and PSRO-4, the last response when we first
+stopped PSRO) under three variants, without
 re-tuning anything (Table~\ref{tab:rules}). When the game ends at the first bankruptcy, the
 picture is unchanged: the equilibrium is PSRO-4 (64\%) and Robust (36\%). Without trading,
 the PSRO and Robust strategies lose their edge (33.0\% and 32.4\% against the uniform mixture,
@@ -235,4 +237,96 @@ per column, the same games for every strategy.}
 \subsection{Why the three-player strategies fail at four players}
 \label{sec:res-mechanism}
 
-\tbd{mechanism}
+The transfer test changes two things at once: the number of players and the opponents. We
+separate them with a factorial experiment (Figure~\ref{fig:factorial}). A single \emph{entrant}
+plays at tables of two to five players whose other seats are drawn from \eqthree{} or from
+\eqfour{}, on 3000 games per cell. Both factors matter, and they interact. In a population that
+plays \eqthree{}, an entrant that buys at list price, PSRO4P-2 or Builder, earns 0.42 of a fair
+share at two players, about 0.6 at three, 1.0 at four and 1.33 to 1.41 at five. With the
+opponents held fixed, table size alone turns \eqthree{} from an equilibrium into a population
+that the four-player strategy invades. In a population that plays \eqfour{}, an entrant drawn
+from \eqthree{} earns 1.60 at two players, 1.07 at three, 0.14 at four and nothing at five. The
+three-player style pays at small tables and fails at large ones, and opponents who buy at
+list price make the failure steeper.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/factorial}
+\caption{Table size and opponents, separated. One entrant plays against opponents drawn from
+\eqthree{} (left) or \eqfour{} (right) at two to five players; 3000 games per point, the same
+games for every entrant. The eq3 line is the mixture-weighted share of the three \eqthree{}
+strategies; bands are 95\% intervals (for the mixture, the weighted average of its strategies'
+intervals). A population's own equilibrium earns a fair share against itself, so the eq3 line on
+the left and the PSRO4P-2 line on the right are 1 by construction.}
+\label{fig:factorial}
+\end{figure}
+
+\paragraph{How the games differ.}
+Table~\ref{tab:mechanism} reports statistics of the same games, for the main strategy of each
+equilibrium (PSRO-7 and PSRO4P-2) and for their opponents. The three-player strategies decline
+about 90\% of the properties they could buy at list price, so those properties go to auction,
+where they acquire 90\% of their properties. Against \eqthree{} at three players, PSRO-7 pays
+55\% of the list price at auction. Two things go wrong at larger tables. First, more bidders
+join each auction and the discount shrinks. Against \eqthree{}, PSRO-7 pays 39\%, 55\%,
+66\% and 74\% of the list price at two to five players, and acquires 10.3, 7.6, 5.9 and 4.6
+properties per game. Second, opponents who buy at list price leave little for auction. At
+four players against \eqfour{}, PSRO-7 acquires 2.4 properties per game (PSRO4P-2: 6.9),
+completes a colour group in 11\% of games (85\%), collects 193 in rent (1660), and goes
+bankrupt in 97\% of games (74\%).
+
+\begin{table}[t]
+\centering
+\caption{How the games are played: per-game means for the seat of PSRO-7 (main strategy of
+\eqthree{}), of PSRO4P-2 (main strategy of \eqfour{}), and for the average opponent
+in PSRO-7's games. Props.: properties acquired. Declined: share of affordable properties
+landed on and not bought at list price. Via auction: share of acquired properties won at
+auction. Auction price: total paid at auction over the total list price. Trade cash: net cash
+received in trades. P(set): probability of completing a colour group. Rent in: rent received.
+3000 games per setting.}
+\label{tab:mechanism}
+\small
+\input{tables/mechanism}
+\end{table}
+
+\paragraph{Trading.}
+At three players, the \eqthree{} strategies also profit from trades. They accept a trade
+only if they receive at least $1+\mu \approx 1.5$ times what they give, by their own
+valuation. Against \eqthree{}, an entrant that buys at list price completes its groups by
+trade and pays for it: PSRO4P-2 gives up 341 in net cash per game, Builder 183. With trading
+switched off, in otherwise identical games, PSRO4P-2 rises from 0.59 to 1.38 of a fair share
+against \eqthree{}, and Builder from 0.62 to 1.41. Without trading, \eqthree{} would not be an
+equilibrium even at three players, which matches the rule variant of
+Section~\ref{sec:res-rules}.
+
+\paragraph{Which parameters matter.}
+Finally, we swap single parameters between PSRO-7 and PSRO4P-2 and evaluate each variant at
+home: at three players against \eqthree{} and at four against \eqfour{}, on 4500 games
+(Table~\ref{tab:swaps}). At four players, the base value decides. With the base value of
+PSRO4P-2 (1.10 instead of 0.76), PSRO-7 rises from 2.8\% to 22.4\% of the games; with both
+its cash reserve and base value, to 25.1\%, level with PSRO4P-2 (25.7\%). The cash reserve
+alone changes nothing, because a strategy with $\beta < 1$ declines list-price purchases
+whatever its cash. In the other direction, PSRO4P-2 with a base value of 0.76 loses 22.5
+points. The trade margin matters at four players too: PSRO4P-2 with PSRO-7's margin of 0.53
+loses 19.7 points, and PSRO-7 with PSRO4P-2's margin gains 6.0. At three players the effects
+reverse and are smaller. PSRO-7 with the cash reserve and base value of PSRO4P-2 loses 12.4
+points. PSRO4P-2 gains about 10 points with the cash reserve of PSRO-7 (+9.8), its base value
+(+9.5) or both (+10.2): either change makes it decline list-price purchases.
+
+\begin{table}[t]
+\centering
+\caption{Parameter swaps. Each main equilibrium strategy with one parameter (or the pair $R$,
+$\beta$) taken from the other, evaluated at three players against \eqthree{} and at four
+against \eqfour{} (4500 games each). Difference to the unchanged strategy in points;
+$^{\ast}$: significant after Holm correction over the eight swaps of each strategy and
+setting.}
+\label{tab:swaps}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tables/swaps}
+\end{table}
+
+In short, the three-player equilibrium values ordinary properties below their list price. It
+declines them, buys them back at auction at a discount, and sells them in trades at a
+premium. That works against two rivals who play the same way. With more rivals, auctions
+become competitive, and against rivals who buy at list price the strategy is left without
+colour groups.
