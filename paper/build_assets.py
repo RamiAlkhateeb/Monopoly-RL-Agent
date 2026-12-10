@@ -17,6 +17,8 @@ RES = os.path.join(ROOT, "results")
 TAB = os.path.join(ROOT, "paper", "tables")
 FIG = os.path.join(ROOT, "paper", "figures")
 sys.path.insert(0, ROOT)
+# The 3-player PSRO run: phase 3, continued past iteration 4 when results/phase3_more exists.
+RUN3 = "phase3_more" if os.path.exists(os.path.join(RES, "phase3_more", "psro.json")) else "phase3"
 
 PARAMS = ["cash_reserve", "base_value", "set_bonus", "block_bonus", "build_reserve",
           "trade_margin", "jail_exit"]
@@ -113,7 +115,7 @@ def eval_rows(pools, names, baseline="Builder"):
 
 
 def table_eval3():
-    e = load("phase3", "evaluation.json")
+    e = load(RUN3, "evaluation.json")
     if e is None:
         return print("skip eval3")
     pools = [e["core"], e["holdout"], e["equilibrium"]]
@@ -143,7 +145,7 @@ def table_eval4(run="phase3_4p_1000"):
 
 
 def table_psro(run4="phase3_4p_1000"):
-    s3 = load("phase3", "psro.json")
+    s3 = load(RUN3, "psro.json")
     s4 = load(run4, "psro.json")
     s4_old = load("phase3_4p", "psro.json")
     if s3 is None:
@@ -171,14 +173,18 @@ def table_check(run4="phase3_4p_1000"):
     c = load(run4, "check.json")
     if c is None:
         return print("skip check")
+    rows = [("3 players, after 4 iterations", 3, c["3p"]), ("4 players, after 4 iterations", 4, c["4p"])]
+    c3 = load("phase3_more", "check.json")
+    if c3 is not None:
+        k = len(load("phase3_more", "psro.json"))
+        rows.insert(1, (f"3 players, after {k} iterations", 3, c3))
     L = [r"\begin{tabular}{@{}llccc@{}}", r"\toprule",
-         r"Table & Final equilibrium & Response win \% & Response $-$ fair (pts) & Response $-$ main eq.\ strategy (pts) \\",
+         r"Run & Final equilibrium & Response win \% & $-$ fair share & $-$ main eq.\ strategy \\",
          r"\midrule"]
-    for key, n in (("3p", 3), ("4p", 4)):
-        d = c[key]
+    for label, n, d in rows:
         r = d["evaluation"]["candidates"]["Response"]
         fair = 1 / n
-        L.append(f"{n} players & {mixture_text(d['mixture'])} & {pct(r['win_rate'])} {ci(*r['ci'])} & "
+        L.append(f"{label} & {mixture_text(d['mixture'])} & {pct(r['win_rate'])} {ci(*r['ci'])} & "
                  f"{signed(r['win_rate'] - fair)} {ci(r['ci'][0] - fair, r['ci'][1] - fair, signed=True)} & "
                  f"{signed(r['diff'])} {ci(*r['diff_ci'], signed=True)} \\\\")
     L += [r"\bottomrule", r"\end{tabular}"]
@@ -208,22 +214,24 @@ def table_rules():
 
 def table_params(run4="phase3_4p_1000"):
     from monopoly_sim import PRESETS
-    cols = [("Builder", dict(zip(PARAMS, PRESETS["Builder"].as_vector())))]
-    for s in load("phase3", "psro.json") or []:
-        cols.append((s["response_name"], s["response"]))
+    rows = [("Builder (preset)", dict(zip(PARAMS, PRESETS["Builder"].as_vector())))]
+    for s in load(RUN3, "psro.json") or []:
+        rows.append((s["response_name"], s["response"]))
     r = load("phase3", "robust.json")
     if r:
-        cols.append(("Robust", r["params"]))
+        rows.append(("Robust", r["params"]))
     for s in load(run4, "psro.json") or []:
-        cols.append((s["response_name"], s["response"]))
-    L = [r"\begin{tabular}{@{}l" + "r" * len(cols) + r"@{}}", r"\toprule",
-         "& " + " & ".join(tex_name(n).replace("PSRO4P-", "4P-") for n, _ in cols) + r" \\", r"\midrule"]
-    for p in PARAMS:
-        vals = []
-        for _, d in cols:
-            v = d[p]
-            vals.append(f"{v:.0f}" if p in ("cash_reserve", "build_reserve") else f"{v:.2f}")
-        L.append(f"{SYMBOL[p]} & " + " & ".join(vals) + r" \\")
+        rows.append((s["response_name"], s["response"]))
+    L = [r"\begin{tabular}{@{}l" + "r" * len(PARAMS) + r"@{}}", r"\toprule",
+         "Strategy & " + " & ".join(SYMBOL[p] for p in PARAMS) + r" \\", r"\midrule"]
+    previous = None
+    for name, d in rows:
+        group = "4p" if name.startswith("PSRO4P") else "3p"
+        if previous is not None and group != previous:
+            L.append(r"\midrule")
+        previous = group
+        vals = [f"{d[p]:.0f}" if p in ("cash_reserve", "build_reserve") else f"{d[p]:.2f}" for p in PARAMS]
+        L.append(f"{tex_name(name)} & " + " & ".join(vals) + r" \\")
     L += [r"\bottomrule", r"\end{tabular}"]
     write("params.tex", L)
 
@@ -339,12 +347,18 @@ SERIES = ["#257de0", "#f47230", "#00b894"]   # blue, orange, aqua (validated slo
 
 
 def figure_psro(run4="phase3_4p_1000"):
-    s3, s4 = load("phase3", "psro.json"), load(run4, "psro.json")
+    s3, s4 = load(RUN3, "psro.json"), load(run4, "psro.json")
     if s3 is None or s4 is None:
         return print("skip fig_psro")
-    check = load(run4, "check.json")
+    check = load(run4, "check.json") or {}
+    # A check tests the equilibrium that the next PSRO iteration responds to: draw it there.
+    checks = {"3p": [(5, check.get("3p"))], "4p": [(len(s4) + 1, check.get("4p"))]}
+    c3 = load("phase3_more", "check.json")
+    if c3 is not None and RUN3 == "phase3_more":
+        checks["3p"].append((len(s3) + 1, c3))
     plt = setup_mpl()
-    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.1), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.1), sharey=True,
+                             gridspec_kw={"width_ratios": [len(s3) + 1, len(s4) + 1]})
     for ax, steps, n, key in ((axes[0], s3, 3, "3p"), (axes[1], s4, 4, "4p")):
         it = [s["iteration"] for s in steps]
         g = [100 * s["response_gain"] for s in steps]
@@ -352,24 +366,26 @@ def figure_psro(run4="phase3_4p_1000"):
         hi = [100 * (s["response_gain_ci"][1] - s["response_gain"]) for s in steps]
         ax.axhline(0, color="#999999", lw=0.8, ls="--", zorder=0)
         ax.errorbar(it, g, yerr=[lo, hi], color=SERIES[0], marker="o", ms=4, lw=1.5, capsize=2,
-                    label="PSRO response vs previous equilibrium")
-        if check:
-            r = check[key]["evaluation"]["candidates"]["Response"]
-            fair = 1 / n
-            x = it[-1] + 1
-            ax.errorbar([x], [100 * (r["win_rate"] - fair)],
+                    label="PSRO response vs current equilibrium")
+        fair = 1 / n
+        first = True
+        for x, d in checks[key]:
+            if d is None:
+                continue
+            r = d["evaluation"]["candidates"]["Response"]
+            ax.errorbar([x + 0.15], [100 * (r["win_rate"] - fair)],
                         yerr=[[100 * (r["win_rate"] - r["ci"][0])], [100 * (r["ci"][1] - r["win_rate"])]],
-                        color=SERIES[1], marker="s", ms=4, lw=1.5, capsize=2,
-                        label="check: fresh response vs final equilibrium")
-            ax.set_xticks(it + [x])
-            ax.set_xticklabels([str(i) for i in it] + ["check"])
-        else:
-            ax.set_xticks(it)
+                        color=SERIES[1], marker="s", ms=4, lw=0, elinewidth=1.5, capsize=2,
+                        label="independent check ($10^4$ games)" if first else None)
+            first = False
+        xs = list(range(1, max(it + [x for x, _ in checks[key]]) + 1))
+        ax.set_xticks(xs)
+        ax.set_xlim(0.5, xs[-1] + 0.5)
         ax.set_title(f"{n} players")
         ax.set_xlabel("PSRO iteration")
         ax.grid(axis="y")
     axes[0].set_ylabel("Gain over fair share (pts)")
-    handles, labels = axes[1].get_legend_handles_labels()
+    handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 1.08))
     fig.tight_layout()
     os.makedirs(FIG, exist_ok=True)

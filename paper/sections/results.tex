@@ -122,7 +122,67 @@ players, 400 at four). Win \% against the uniform mixture of the nine; equilibri
 \subsection{PSRO at four players}
 \label{sec:res-psro4}
 
-\tbd{4p results}
+We ran PSRO at four players with the same settings, starting from the four-player meta-game of
+the nine strategies of Table~\ref{tab:rules}. With 400 games per profile, as in the rule
+variants, the first iteration found a response that gains 6.2 points against the equilibrium
+(Aggressive). The next three gains were $-0.5$, $+1.8$ and $-0.8$ points, with intervals
+about $\pm4$ points wide (Table~\ref{tab:psro}, middle). Gains of one or two points, the size
+we expect near an equilibrium, were invisible.
+
+We therefore re-ran PSRO with 1000 games per profile. The first 400 games of each profile are
+the same as before, so the second run adds 600 games to every profile. The extra games
+changed the starting point. The equilibrium of the same nine strategies is now Tuned, not
+Aggressive. The first response gains 6.7 points $[4.1, 9.7]$. The second iteration starts
+from Builder, as in the first run, and with the same seed finds the same response,
+PSRO4P-2. At 400 games its gain over Builder was $-0.5$ points $[-4.4, 3.9]$, and it was
+left out of the equilibrium. At 1000 games its gain is $+1.2$ points $[-0.6, 3.5]$, and it
+becomes the equilibrium. Two further responses do not improve on it ($-0.6$ and $-2.5$
+points). The independent check confirms this (Table~\ref{tab:check}). A fresh response,
+evaluated on $10^4$ games, wins 24.8\% against a table of PSRO4P-2, the same as PSRO4P-2 itself
+($+0.0$ points, $[-0.7, 0.7]$). Within our strategy space and the reach of our oracle,
+PSRO4P-2 is a symmetric equilibrium of four-player Monopoly, with an exploitability below one
+point.
+
+\begin{table}[t]
+\centering
+\caption{Independent exploitability checks. A new cross-entropy search, with its own seed,
+tunes a best response to the final equilibrium of each PSRO run. The response and the
+equilibrium strategies then play the same $10^4$ games against the equilibrium mixture.
+Points above the fair share, and paired differences to the strategy with the largest
+equilibrium weight, with 95\% intervals.}
+\label{tab:check}
+\small
+\input{tables/check}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/psro}
+\caption{Gain of each PSRO response against the equilibrium of the meta-game before its
+step, and of the response found by the independent check against the final equilibrium
+(95\% intervals). Four players: the run with 1000 games per profile.}
+\label{fig:psro}
+\end{figure}
+
+The four-player equilibrium strategy looks like Builder (Table~\ref{tab:params-learned}). It
+values properties above their list price ($\beta = 1.10$), keeps little cash ($R = 33$), and
+accepts trades at a margin of 0.20. Against a table of PSRO4P-2, it and Builder are tied
+(26.4\% and 25.7\%, difference $+0.7$ points $[-0.4, 1.7]$; Table~\ref{tab:eval4}). Unlike
+at three players, the equilibrium strategy is not the best choice against weaker opponents.
+Against the core pool, Tuned is best (39.5\%) and PSRO4P-2 is 2.5 points behind Builder.
+Against the held-out pool, the three-player Robust strategy is best (60.0\%), 15.3 points
+ahead of PSRO4P-2. Against the four-player equilibrium, the same Robust strategy wins 9.9\%,
+and the three-player PSRO-4 wins 3.8\%.
+
+\begin{table}[t]
+\centering
+\caption{Evaluation at four players: 4500 games per pool, the same games for every strategy.
+Win \% and difference to Builder in points (paired 95\% interval). $^{\circ}$: not
+significant after Holm correction ($p \ge 0.05$). A fair share is 25\%.}
+\label{tab:eval4}
+\small
+\input{tables/eval4}
+\end{table}
 
 \subsection{Transfer between table sizes}
 \label{sec:res-transfer}

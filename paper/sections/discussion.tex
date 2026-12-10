@@ -18,20 +18,35 @@ three to four players. Second, payoff differences between good strategies shrink
 share falls from 33\% to 25\%, and the strategies near the four-player equilibrium differ by
 a few points. Third, the standard deviation of a win share stays near $\sqrt{(1/N)(1-1/N)}$,
 about 0.43 to 0.47. At 400 games per profile, the four-player run could not tell a gain of
-2 points from zero, so PSRO stopped early. Its equilibrium could still be exploited, which only
-the independent check revealed. EGTA studies with more players should budget samples from the
-effect sizes they need to resolve. They should also check convergence with a separate,
-larger evaluation, and could use variance-reducing designs, adaptive sampling of
-profiles, or player reductions~\citep{wiedenbeck2012dpr}. \citet{tuyls2020bounds} make
-the link between sampling error and equilibrium quality precise.
+2 points from zero. It left the eventual equilibrium strategy out of its equilibrium, and the
+equilibrium of its starting meta-game changed when we added games. EGTA studies with more
+players should budget samples from the effect sizes they need to resolve, and could use
+variance-reducing designs, adaptive sampling of profiles, or player
+reductions~\citep{wiedenbeck2012dpr}. \citet{tuyls2020bounds} make the link between
+sampling error and equilibrium quality precise.
+
+A second problem does not shrink with more games per profile: the oracle. Our best responses
+come from a stochastic local search, scored on 400 games per candidate. At three players, the
+last PSRO step gained 0.8 points, yet a second search with another seed exploited the same
+equilibrium by 4.7 points on $10^4$ games. A small gain from one run of the oracle is weak
+evidence of convergence. \tbd{3p continuation outcome}. We recommend an independent check of
+this kind as the stopping test of PSRO: a fresh response, evaluated on many more games than the
+oracle uses.
 
 \paragraph{Solution concepts.}
 For the presets, Nash equilibrium, $\alpha$-Rank and fitness against the uniform mixture
 agree. Once PSRO adds strong, similar responses, they disagree. At three players, Nash puts
 57\% on PSRO-3, while $\alpha$-Rank puts all its mass on PSRO-4, which has 15\% Nash weight.
-At four players, \tbd{4p alpha-rank vs nash}. In a general-sum multiplayer game, neither
-concept is a guarantee~\citep{brown2019pluribus}. Reporting both, with bootstrap intervals,
-shows where the ranking is fragile.
+At four players, Nash puts all its weight on PSRO4P-2, while $\alpha$-Rank puts 0.999 of its
+mass on Aggressive, with a bootstrap interval of $[0.001, 1.000]$. Both are pure equilibria of
+the final meta-game: no strategy in it gains against a table of either. The meta-game
+cannot tell them apart, but the strategy space can. Our first four-player run found a
+response that beats a table of Aggressive players by 6.2 points $[2.1, 12.1]$ (on 400 games
+per profile), while the
+check found nothing that beats PSRO4P-2. An equilibrium of a meta-game is only as good as the
+responses that were tried against it. In a general-sum multiplayer game, neither concept is
+a guarantee~\citep{brown2019pluribus}. Reporting both, with bootstrap intervals, shows where
+the ranking is fragile.
 
 \paragraph{Limitations.}
 Our equilibria are relative to a seven-parameter strategy space. Richer strategies, such as
