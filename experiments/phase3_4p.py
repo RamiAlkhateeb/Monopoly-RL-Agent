@@ -13,8 +13,8 @@ D. Exploitability check: a fresh best response to each final equilibrium (3 and 
     python experiments/phase3_4p.py --quick    # small smoke run
     python experiments/phase3_4p.py --reuse    # keep finished stages in --out; resumes PSRO
 
-    # the precise run: 1000 games per profile and per search candidate
-    python experiments/phase3_4p.py --games 1000 --tune-games 1000 --out results/phase3_4p_1000
+    # the precise run: 1000 games per meta-game profile
+    python experiments/phase3_4p.py --games 1000 --out results/phase3_4p_1000
 
 With --games above the 400 games of the phase-3 meta-game, its first 400 games per
 profile are kept and only the rest are simulated.
