@@ -1,0 +1,55 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What a Monopoly agent should be evaluated against.}
+Our results add two conditions to any claim that a Monopoly agent plays well: which
+opponents, and how many. A best response to the presets ties the best preset against them
+and falls behind it against held-out opponents. The equilibrium strategies of three-player
+tables beat everything we tried at three players and fall to about half a fair share at four.
+A single win rate against a fixed set of opponents at one table size, the usual
+report~\citep{bailis2014monopoly,bonjour2022monopoly}, cannot reveal either effect. We
+suggest reporting results against several pools, one of them held out, and at more than
+one table size. Agents should be trained per table size or given the table size as input.
+
+\paragraph{Empirical game analysis with more players.}
+Three costs grow with the number of players. First, the number of profiles of a symmetric
+meta-game, $\binom{S+N-1}{N}$, grows from 455 to 1820 for 13 strategies when going from
+three to four players. Second, payoff differences between good strategies shrink. The fair
+share falls from 33\% to 25\%, and the strategies near the four-player equilibrium differ by
+a few points. Third, the standard deviation of a win share stays near $\sqrt{(1/N)(1-1/N)}$,
+about 0.43 to 0.47. At 400 games per profile, the four-player run could not tell a gain of
+2 points from zero, so PSRO stopped early. Its equilibrium could still be exploited, which only
+the independent check revealed. EGTA studies with more players should budget samples from the
+effect sizes they need to resolve. They should also check convergence with a separate,
+larger evaluation, and could use variance-reducing designs, adaptive sampling of
+profiles, or player reductions~\citep{wiedenbeck2012dpr}. \citet{tuyls2020bounds} make
+the link between sampling error and equilibrium quality precise.
+
+\paragraph{Solution concepts.}
+For the presets, Nash equilibrium, $\alpha$-Rank and fitness against the uniform mixture
+agree. Once PSRO adds strong, similar responses, they disagree. At three players, Nash puts
+57\% on PSRO-3, while $\alpha$-Rank puts all its mass on PSRO-4, which has 15\% Nash weight.
+At four players, \tbd{4p alpha-rank vs nash}. In a general-sum multiplayer game, neither
+concept is a guarantee~\citep{brown2019pluribus}. Reporting both, with bootstrap intervals,
+shows where the ranking is fragile.
+
+\paragraph{Limitations.}
+Our equilibria are relative to a seven-parameter strategy space. Richer strategies, such as
+neural policies trained by reinforcement learning, could exploit them, and the
+exploitability bounds hold only within this space. The cross-entropy oracle is a local search
+from the strongest existing strategy, and the replicator dynamics from the uniform mixture
+select one of possibly several equilibria; we consider only symmetric equilibria. The
+simulator departs from the printed rules in three minor ways (Section~\ref{sec:game}), and
+the payoff is the win share, which ignores margins of victory. All experiments ran on a
+four-core machine, which limited the number of PSRO iterations and games per profile at four
+players and kept us from running PSRO at five or more players.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We built an open Monopoly testbed and analysed it with empirical game theory. At three
+players, PSRO with cross-entropy best responses converges in four iterations to strategies
+that beat the best hand-designed strategy against every opponent pool, including one held
+out. These strategies do not survive a fourth player. \tbd{one-sentence mechanism}. The
+strategies learned at four players transfer better in the other direction. Equilibrium play
+in Monopoly is a function of the table, and evaluation should say which table it used.

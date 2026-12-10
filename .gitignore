@@ -17,3 +17,10 @@ results/*
 !results/phase3_4p_1000/
 !results/mechanism/
 results/*/base_metagame.json.gz
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.out

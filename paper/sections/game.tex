@@ -79,17 +79,18 @@ are \emph{BuyAll} (buys everything) and \emph{Hoarder} (never buys or builds). A
 \caption{The seven parameters, their search bounds, and the hand-designed presets.}
 \label{tab:params}
 \small
-\begin{tabular}{@{}llcrrrrrr@{}}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lcrrrrrr@{}}
 \toprule
-Parameter & Meaning & Bounds & Balanced & Cautious & Aggressive & Collector & Blocker & Builder \\
+Parameter & Bounds & Balanced & Cautious & Aggressive & Collector & Blocker & Builder \\
 \midrule
-$R$ & cash reserve (buy, bid, trade, jail) & $[0, 1000]$ & 150 & 400 & 0 & 100 & 150 & 50 \\
-$\beta$ & base value & $[0, 2]$ & 1.0 & 0.9 & 1.3 & 1.1 & 1.0 & 1.0 \\
-$\sigma$ & set bonus & $[0, 3]$ & 1.0 & 0.5 & 1.5 & 2.5 & 0.8 & 1.2 \\
-$\kappa$ & block bonus & $[0, 3]$ & 0.5 & 0.3 & 0.5 & 0.2 & 2.0 & 0.3 \\
-$B$ & build reserve & $[0, 1000]$ & 200 & 500 & 0 & 150 & 200 & 0 \\
-$\mu$ & trade margin & $[0, 1]$ & 0.20 & 0.30 & 0.10 & 0.15 & 0.30 & 0.20 \\
-$J$ & jail exit threshold & $[0, 1]$ & 0.3 & 0.6 & 0.0 & 0.2 & 0.3 & 0.5 \\
+$R$\ \ cash reserve (buy, bid, trade, jail) & $[0, 1000]$ & 150 & 400 & 0 & 100 & 150 & 50 \\
+$\beta$\ \ base value & $[0, 2]$ & 1.0 & 0.9 & 1.3 & 1.1 & 1.0 & 1.0 \\
+$\sigma$\ \ set bonus & $[0, 3]$ & 1.0 & 0.5 & 1.5 & 2.5 & 0.8 & 1.2 \\
+$\kappa$\ \ block bonus & $[0, 3]$ & 0.5 & 0.3 & 0.5 & 0.2 & 2.0 & 0.3 \\
+$B$\ \ build reserve & $[0, 1000]$ & 200 & 500 & 0 & 150 & 200 & 0 \\
+$\mu$\ \ trade margin & $[0, 1]$ & 0.20 & 0.30 & 0.10 & 0.15 & 0.30 & 0.20 \\
+$J$\ \ jail exit threshold & $[0, 1]$ & 0.3 & 0.6 & 0.0 & 0.2 & 0.3 & 0.5 \\
 \bottomrule
 \end{tabular}
 \end{table}

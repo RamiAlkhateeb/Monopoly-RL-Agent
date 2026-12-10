@@ -1,0 +1,16 @@
+\begin{abstract}
+Monopoly is a stochastic, general-sum board game with auctions and trading, usually studied
+by training agents against a fixed set of opponents at a fixed table size. We ask how far
+good strategies depend on the number of players. We build an open simulator, a
+seven-parameter strategy space, and an evaluation protocol with common random numbers and a
+held-out opponent pool, and analyse the game with empirical game theory. At three players,
+policy-space response oracles (PSRO) with cross-entropy best responses reduce the measured
+exploitability from 13.8 to 0.8 points of win share in four iterations. The resulting
+strategies beat the best hand-designed strategy against every opponent pool, by 3 to 20
+points. At four-player tables, the same strategies win only about half of their fair share
+against the four-player equilibrium, while strategies found by PSRO at four players keep most
+of their strength at three. A factorial experiment, game statistics and parameter swaps
+\tbd{mechanism}. We also show that at four players, 400 games per meta-game profile are too
+few for PSRO to detect improvements of about 2 points, and we give an independent check for
+this failure. Code and data reproduce every number in the paper.
+\end{abstract}
