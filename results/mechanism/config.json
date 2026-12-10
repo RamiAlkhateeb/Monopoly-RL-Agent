@@ -1,0 +1,73 @@
+{
+ "settings": {
+  "sizes": [
+   2,
+   3,
+   4,
+   5
+  ],
+  "games": 3000,
+  "swap_games": 4500,
+  "transfer_games": 4500
+ },
+ "seed": 5050,
+ "workers": 4,
+ "rules": {
+  "start_money": 1500,
+  "go_salary": 200,
+  "max_rounds": 200,
+  "jail_fine": 50,
+  "max_jail_turns": 3,
+  "cards": true,
+  "trading": true,
+  "trade_proposals_per_turn": 1,
+  "auction_increment": 10,
+  "unmortgage_interest": 0.1,
+  "end_on_first_bankruptcy": false
+ },
+ "phase3": "results/phase3_more",
+ "psro4p": "results/phase3_4p_1000",
+ "equilibria": {
+  "eq3": {
+   "PSRO-3": 0.35953709605338846,
+   "PSRO-7": 0.4719646600677484,
+   "PSRO-8": 0.16849824387886309
+  },
+  "eq4": {
+   "PSRO4P-2": 1.0
+  }
+ },
+ "main": {
+  "eq3": [
+   "PSRO-7",
+   {
+    "cash_reserve": 544.4264,
+    "base_value": 0.7588,
+    "set_bonus": 1.4842,
+    "block_bonus": 0.05,
+    "build_reserve": 30.0533,
+    "trade_margin": 0.5253,
+    "jail_exit": 0.5947
+   }
+  ],
+  "eq4": [
+   "PSRO4P-2",
+   {
+    "cash_reserve": 32.7284,
+    "base_value": 1.0951,
+    "set_bonus": 0.8538,
+    "block_bonus": 0.2511,
+    "build_reserve": 28.6368,
+    "trade_margin": 0.196,
+    "jail_exit": 0.3373
+   }
+  ]
+ },
+ "git_commit": "5257d342b7457ed0a960bf938be9164b477886ea",
+ "python": "3.13.18",
+ "timings_seconds": {
+  "factorial": 246.6949577331543,
+  "transfer": 270.45339179039,
+  "swaps": 312.7456362247467
+ }
+}
